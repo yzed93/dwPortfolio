@@ -1,153 +1,279 @@
 <script lang="ts">
 	import type { SiteContent } from '$lib/content';
-	import { reveal } from '$lib/actions/reveal';
+	import { bandStack, BAND_TEXT } from '$lib/bands';
 	import ArrowRight from 'phosphor-svelte/lib/ArrowRight';
+	import Plus from 'phosphor-svelte/lib/Plus';
 
 	let { content }: { content: SiteContent } = $props();
 
-	/*
-		The rule under a row grows from the side the pointer crossed into it,
-		so the response acknowledges where the reader actually came from rather
-		than playing the same canned sweep every time. Set once on enter, on the
-		row itself: a custom property written on a shared parent would force a
-		style recalculation through every child on the list.
-	*/
-	function anchorSweep(event: PointerEvent) {
-		const row = event.currentTarget as HTMLElement;
-		const rect = row.getBoundingClientRect();
-		row.style.setProperty(
-			'--sweep-origin',
-			event.clientX < rect.left + rect.width / 2 ? 'left' : 'right'
-		);
-	}
+	let platforms = $derived(content.platforms.items);
+	/* 104 units for the largest environment, every other bar follows from it. */
+	let bars = $derived(
+		bandStack(
+			platforms.map((platform) => platform.users),
+			{ perUser: 104 / 15000, top: 0, bend: 0, gaps: [] }
+		)
+	);
 </script>
 
 <!--
-	The section that answers the first question a hiring manager has. Ordered by
-	scale in content.ts, so the largest environment is the first thing read.
-	Each entry is a link into its own page rather than a card that expands: the
-	overview stays scannable, the depth lives one click away.
+	Native disclosures that share a name, so the browser keeps one open at a
+	time. Keyboard, screen readers, find in page and a load without JavaScript
+	all work without anything being wired up here.
 -->
-<section id="platforms" class="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
-	<h2 use:reveal class="section-head text-ink">
-		{content.platforms.title}
-	</h2>
-	<p class="mt-4 max-w-[56ch] text-lg leading-relaxed text-ink-soft">
-		{content.platforms.intro}
-	</p>
+<section id="platforms" class="platforms">
+	<div class="wrap head">
+		<h2 class="section-head">{content.platforms.title}</h2>
+		<p>{content.platforms.intro}</p>
+	</div>
 
-	<ul class="mt-12 border-t border-ink/15">
-		{#each content.platforms.items as platform, i (platform.slug)}
-			<li use:reveal={i * 70}>
-				<a
-					href="/projekte/{platform.slug}"
-					onpointerenter={anchorSweep}
-					class="platform-row group relative grid gap-x-8 gap-y-3 border-b border-ink/15 py-7 transition-colors md:grid-cols-[9rem_1fr_auto] md:items-baseline md:py-8"
-				>
-					<!-- The figure leads the row and is set in mono, so the four
-					     platform sizes stack into a readable column of numbers. The unit
-					     sits underneath rather than beside it: values like "ca. 7.000"
-					     are too wide to share a line at this column width. -->
-					<p>
-						<span class="figure block text-2xl whitespace-nowrap text-accent-on-paper md:text-3xl">
-							{platform.scaleValue}
-						</span>
-						<span class="meta mt-1 block text-ink-faint">{platform.scaleLabel}</span>
-					</p>
-
-					<div>
-						<h3
-							class="font-[family-name:var(--font-display)] text-xl font-semibold text-ink md:text-2xl"
+	<div class="list">
+		{#each platforms as platform, i (platform.slug)}
+			<details
+				name="platform"
+				open={i === 0}
+				style="--band: var(--color-{platform.band}); --on: {BAND_TEXT[
+					platform.band
+				]}; --bar: {bars[i].width}"
+			>
+				<summary>
+					<span class="bar" aria-hidden="true"></span>
+					<div class="wrap row">
+						<span class="scale"
+							><span class="figure">{platform.scaleValue}</span>
+							<span class="unit">{platform.scaleLabel}</span></span
 						>
-							{platform.name}
-						</h3>
-						<p class="mt-1.5 max-w-[62ch] leading-relaxed text-ink-soft">
-							{platform.summary}
-						</p>
-						<p class="meta mt-3 text-ink-faint">
-							{platform.sector}
-						</p>
+						<h3 class="name">{platform.name}</h3>
+						<span class="period">{platform.period}</span>
+						<span class="sign" aria-hidden="true"><Plus size={26} weight="bold" /></span>
 					</div>
-
-					<div class="flex items-center gap-4 md:flex-col md:items-end md:gap-2">
-						<span class="figure text-sm text-ink-faint">{platform.period}</span>
-						<span
-							class="platform-arrow text-accent-on-paper transition-transform"
-							aria-hidden="true"
+				</summary>
+				<div class="wrap panel">
+					<div class="lead">
+						<p class="summary">{platform.summary}</p>
+						<p class="task">{platform.task}</p>
+						<a class="action" href="/projekte/{platform.slug}"
+							>{content.platforms.cta}<ArrowRight size={18} weight="bold" aria-hidden="true" /></a
 						>
-							<ArrowRight size={20} weight="bold" />
-						</span>
 					</div>
-				</a>
-			</li>
+					<ul class="stack">
+						{#each platform.stack as tech (tech)}
+							<li>{tech}</li>
+						{/each}
+					</ul>
+				</div>
+			</details>
 		{/each}
-	</ul>
+	</div>
 </section>
 
 <style>
-	/*
-		Sits on the existing row divider rather than adding a second line, so
-		hovering thickens the structure that is already there instead of
-		introducing a new element.
-	*/
-	.platform-row::after {
+	.platforms {
+		padding-block: var(--section) 0;
+		background: var(--color-white);
+	}
+	.head {
+		display: grid;
+		gap: 1rem;
+		margin-bottom: clamp(2rem, 4vw, 3.5rem);
+	}
+	.head p {
+		max-width: 46ch;
+		font-size: 1.125rem;
+		line-height: 1.5;
+	}
+
+	details {
+		overflow: hidden;
+		background: var(--band);
+		--focus: var(--color-night);
+	}
+	summary {
+		display: block;
+		cursor: pointer;
+		list-style: none;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary:focus-visible {
+		outline-offset: -4px;
+	}
+	details[open] {
+		--focus: var(--on);
+	}
+
+	/* The bar is the band seen from the side: its height is the user count. */
+	.bar {
+		display: block;
+		height: calc(var(--bar) * 1px);
+		background: var(--band);
+		transition: height 320ms var(--ease-out-strong);
+	}
+	details[open] .bar {
+		height: 0;
+	}
+
+	.row {
+		position: relative;
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.15rem 1rem;
+		align-items: baseline;
+		padding-block: 1.25rem 1.5rem;
+		color: var(--color-night);
+	}
+	/* White sits behind the row only while the band is closed. */
+	.row::before {
 		position: absolute;
-		right: 0;
-		bottom: -1px;
-		left: 0;
-		height: 1px;
+		z-index: 0;
+		inset: 0 -100vw;
 		content: '';
-		background: var(--color-accent-on-paper);
-		transform: scaleX(0);
-		transform-origin: var(--sweep-origin, left) center;
-		transition: transform 240ms var(--ease-out-strong);
+		background: var(--color-white);
+		transition: opacity 200ms ease;
+	}
+	.row > * {
+		position: relative;
+	}
+	details[open] .row {
+		color: var(--on);
+	}
+	details[open] .row::before {
+		opacity: 0;
 	}
 
-	/*
-		Gated: a touch device fires hover on tap, which would leave the rule
-		stuck on whichever row was last pressed.
-	*/
+	.scale {
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+	}
+	.scale .figure {
+		font-size: clamp(2.25rem, 3.6vw, 3.25rem);
+		line-height: 1;
+		transform-origin: left bottom;
+		transition: font-size 320ms var(--ease-out-strong);
+	}
+	details[open] .scale .figure {
+		font-size: clamp(3.5rem, 6.4vw, 6rem);
+	}
+	.unit,
+	.period {
+		font-size: 1.0625rem;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+	.name {
+		grid-column: 1 / -1;
+		font-size: clamp(1.25rem, 1.9vw, 1.625rem);
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: -0.015em;
+	}
+	.period {
+		grid-column: 1 / -1;
+	}
+	.sign {
+		grid-row: 1;
+		grid-column: 2;
+		align-self: center;
+		transition: rotate 260ms var(--ease-out-strong);
+	}
+	details[open] .sign {
+		rotate: 45deg;
+	}
 	@media (hover: hover) and (pointer: fine) {
-		.platform-row:hover {
-			background: color-mix(in srgb, var(--color-ink) 3%, transparent);
-		}
-
-		.platform-row:hover::after {
-			transform: scaleX(1);
-		}
-
-		.platform-row:hover .platform-arrow {
-			transform: translateX(4px);
+		details:not([open]) summary:hover .bar {
+			height: calc(var(--bar) * 1px + 12px);
 		}
 	}
 
-	/* Keyboard focus has no side to come from, so it draws from the reading
-	   edge instead of guessing. */
-	.platform-row:focus-visible::after {
-		transform: scaleX(1);
-		transform-origin: left center;
+	.panel {
+		display: grid;
+		gap: 2rem;
+		padding-block: 0.5rem 2.75rem;
+		color: var(--on);
+	}
+	.summary {
+		max-width: 30ch;
+		font-size: clamp(1.375rem, 2.1vw, 1.875rem);
+		font-weight: 700;
+		line-height: 1.18;
+		letter-spacing: -0.015em;
+	}
+	.task {
+		max-width: 58ch;
+		margin-block: 1rem 1.75rem;
+		font-size: 1.125rem;
+		line-height: 1.5;
+	}
+	.panel .action {
+		--action: var(--color-white);
+		--on-action: var(--color-night);
+	}
+	.stack {
+		font-size: 1.0625rem;
+		font-weight: 500;
+		line-height: 1.75;
 	}
 
-	.platform-row:focus-visible .platform-arrow {
-		transform: translateX(4px);
+	@supports selector(::details-content) {
+		details::details-content {
+			block-size: 0;
+			overflow: clip;
+			transition:
+				block-size 380ms var(--ease-out-strong),
+				content-visibility 380ms allow-discrete;
+		}
+		details[open]::details-content {
+			block-size: auto;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.head {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+			align-items: end;
+		}
+		.row {
+			grid-template-columns: 24rem minmax(0, 1fr) 13rem 2rem;
+			gap: 2rem;
+			align-items: baseline;
+		}
+		.name {
+			grid-row: 1;
+			grid-column: 2;
+		}
+		.period {
+			grid-row: 1;
+			grid-column: 3;
+		}
+		.sign {
+			grid-row: 1;
+			grid-column: 4;
+		}
+		details[open] .row {
+			padding-top: 2rem;
+		}
+		details[open] .scale {
+			flex-direction: column;
+			gap: 0;
+		}
+		.panel {
+			grid-template-columns: 24rem minmax(0, 1fr) 17rem;
+			gap: 2rem;
+		}
+		.lead {
+			grid-column: 2;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.platform-arrow {
+		.bar,
+		.sign,
+		.scale .figure,
+		.row::before,
+		details::details-content {
 			transition: none;
-		}
-		.platform-row::after {
-			transition-property: opacity;
-			transform: scaleX(1);
-			opacity: 0;
-		}
-		.platform-row:hover::after,
-		.platform-row:focus-visible::after {
-			opacity: 1;
-		}
-		.platform-row:hover .platform-arrow,
-		.platform-row:focus-visible .platform-arrow {
-			transform: none;
 		}
 	}
 </style>

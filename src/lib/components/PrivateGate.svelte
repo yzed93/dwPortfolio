@@ -67,18 +67,19 @@
 </dialog>
 
 <style>
-	.mode-bar { view-transition-name: mode-bar; position: fixed; inset: 0 0 auto; height: 52px; z-index: 70; display: flex; align-items: center; justify-content: center; gap: 24px; background: #e8e3d8; color: #292331; border-bottom: 1px solid #cbc6ba; font: 12px var(--font-sans); }
-	.mode-bar.private-active { background: #541b2c; border-color: #795142; color: #f3eee4; }
-	.mode-switch { position: relative; display: flex; padding: 3px; width: 190px; height: 42px; background: #d4cec4; border-radius: 24px; isolation: isolate; cursor: pointer; transition: background 250ms; }
-	.mode-switch:hover { background: #c8c1b5; }
+	.mode-bar { view-transition-name: mode-bar; position: fixed; inset: 0 0 auto; height: 52px; z-index: 70; display: flex; align-items: center; justify-content: center; gap: 24px; background: var(--color-night); color: var(--color-white); font: 500 13px var(--font-sans); }
+	.mode-bar.private-active { --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; background: #541b2c; border-bottom: 1px solid #795142; color: #f3eee4; font: 12px var(--font-sans); }
+	.mode-switch { position: relative; display: flex; padding: 3px; width: 190px; height: 42px; background: var(--color-blue); border-radius: 0; isolation: isolate; cursor: pointer; transition: background 250ms; }
+	.mode-switch:hover { background: #1a5bb0; }
 	.private-active .mode-switch:hover { background: #7f4155; }
 	.mode-switch > span:not(.slider) { width: 50%; display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 600; }
 	.mode-switch svg { width: 13px; height: 13px; }
-	.slider { position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc(50% - 3px); background: #fffdf7; border-radius: 20px; transition: transform 350ms cubic-bezier(.22,1,.36,1), background 350ms; }
+	.slider { position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc(50% - 3px); background: var(--color-white); border-radius: 0; transition: transform 350ms cubic-bezier(.22,1,.36,1), background 350ms; }
+	.mode-bar:not(.private-active) .mode-switch > span:nth-child(2) { color: var(--color-night); }
 	.private-active .mode-switch > span:last-child { color: #3c1321; }
-	.slider.shifted { transform: translateX(100%); background: #c4a365; }
-	.private-active .mode-switch { background: #71374a; }
-	dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 34px; border: 0; border-radius: 16px; background: #f3eee4; color: #482332; box-shadow: 0 24px 90px #3c132140; }
+	.slider.shifted { transform: translateX(100%); background: #c4a365; border-radius: 20px; }
+	.private-active .mode-switch { background: #71374a; border-radius: 24px; }
+	dialog { --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; font-family: var(--font-sans); width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 34px; border: 0; border-radius: 16px; background: #f3eee4; color: #482332; box-shadow: 0 24px 90px #3c132140; }
 	dialog[open] { animation: arrive 300ms cubic-bezier(.22,1,.36,1); }
 	dialog::backdrop { background: #30101d80; backdrop-filter: blur(7px); }
 	.dismiss { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #6d4351; cursor: pointer; transition: background 180ms, color 180ms; }
@@ -106,7 +107,7 @@
 	.unlock:disabled { background: #e0d5c1; color: #6d4351; cursor: default; }
 	.footnote { margin-top: 18px; font-size: 11px; text-align: center; }
 	button:focus-visible, input:focus-visible { outline: 3px solid #541b2c; outline-offset: 3px; }
-	.mode-bar button:focus-visible { outline-color: #292331; }
+	.mode-bar button:focus-visible { outline-color: var(--color-yellow); }
 	.private-active .mode-switch:focus-visible { outline-color: #e2c78e; }
 	@keyframes arrive { from { opacity: .3; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
 	@keyframes shake { 25%,75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }

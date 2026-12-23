@@ -7,7 +7,10 @@
  * Each platform carries both a card summary for the overview and the long
  * form for its own page under /projekte/<slug>.
  *
- * `stations` stays oldest-first by start date; the career axis reverses it.
+ * `projects` holds the apps Dennis built for himself and friends. It follows the
+ * platforms because it is the second proof: he also ships whole products.
+ *
+ * `stations` stays oldest-first by start date.
  * `track` splits the list at the career change: everything up to the last
  * purchasing role is `commercial`, everything from the second-chance Abitur
  * onwards is `it`. The axis shows that split visually rather than labelling it.
@@ -24,13 +27,20 @@ export type Station = {
 	bullets: string[];
 };
 
+export type BandColor = 'blue' | 'green' | 'orange' | 'yellow';
+
 export type Platform = {
 	/** URL segment under /projekte/. Stable, do not rename casually. */
 	slug: string;
 	name: string;
+	/** For the hero, where the label has to fit on its band. */
+	shortName: string;
 	sector: string;
 	period: string;
-	/** Split from the label so the figure can be set in mono on its own. */
+	/** Drives the width of the band. The visible figure is `scaleValue`. */
+	users: number;
+	/** The colour this platform keeps on every page. */
+	band: BandColor;
 	scaleValue: string;
 	scaleLabel: string;
 	summary: string;
@@ -39,6 +49,22 @@ export type Platform = {
 	work: string[];
 	outcome: string;
 	stack: string[];
+};
+
+export type Project = {
+	id: 'tabiyume' | 'upkeep' | 'forkcast';
+	name: string;
+	tagline: string;
+	description: string;
+	/** What the app does, one capability per line. */
+	features: string[];
+	stack: string[];
+	/** Only for apps Dennis has cleared for visitors. Forkcast stays private. */
+	link?: { href: string; label: string };
+	/** One wide screen or phone screens, always the running app with demo data. */
+	images: { src: string; alt: string; width: number; height: number }[];
+	/** Credit for pictures inside a screenshot that are not Dennis's own. */
+	note?: string;
 };
 
 export type ApproachItem = {
@@ -56,9 +82,9 @@ export type SiteContent = {
 	meta: { title: string; description: string };
 	nav: {
 		platforms: string;
+		projects: string;
 		approach: string;
 		career: string;
-		project: string;
 		contact: string;
 	};
 	hero: {
@@ -69,7 +95,8 @@ export type SiteContent = {
 		ctaCv: string;
 	};
 	cv: { href: string; note: string; started: string };
-	platforms: { title: string; intro: string; items: Platform[] };
+	platforms: { title: string; intro: string; cta: string; items: Platform[] };
+	projects: { title: string; intro: string; items: Project[] };
 	approach: { title: string; intro: string; items: ApproachItem[] };
 	/*
 		No closing reflection here on purpose. The register for the whole site is
@@ -83,16 +110,6 @@ export type SiteContent = {
 		/** Label on the per-station disclosure. */
 		detail: string;
 		stations: Station[];
-	};
-	project: {
-		title: string;
-		name: string;
-		tagline: string;
-		description: string;
-		stack: string[];
-		link: string;
-		cta: string;
-		imageAlt: string;
 	};
 	credentials: { title: string; items: { name: string; issuer: string; year: string }[] };
 	contact: {
@@ -126,6 +143,18 @@ const TABIYUME_STACK = [
 	'Azure Static Web Apps',
 	'GitHub Actions CI/CD'
 ];
+const UPKEEP_STACK = ['SvelteKit', 'TypeScript', 'Firestore', 'Cloud Functions', 'Claude', 'MCP'];
+const FORKCAST_STACK = ['SvelteKit', 'TypeScript', 'Firestore', 'Cloud Functions', 'Claude'];
+
+/** Shared by both languages: size, colour and files do not translate. */
+const BANDS = {
+	'automotive-muenchen': { users: 15000, band: 'blue' },
+	bundesbehoerde: { users: 7000, band: 'green' },
+	'greenfield-cvad': { users: 700, band: 'orange' },
+	'cvad-betrieb': { users: 700, band: 'yellow' }
+} as const;
+const WIDE = { width: 1800, height: 1125 };
+const PHONE = { width: 900, height: 1948 };
 
 export const de: SiteContent = {
 	meta: {
@@ -135,9 +164,9 @@ export const de: SiteContent = {
 	},
 	nav: {
 		platforms: 'Plattformen',
+		projects: 'Projekte',
 		approach: 'Arbeitsweise',
 		career: 'Werdegang',
-		project: 'Projekt',
 		contact: 'Kontakt'
 	},
 	hero: {
@@ -152,10 +181,13 @@ export const de: SiteContent = {
 		title: 'Plattformen',
 		intro:
 			'Vier Umgebungen, von der Architektur bis zum Regelbetrieb. Sortiert nach Größe, nicht nach Datum.',
+		cta: 'Plattform ansehen',
 		items: [
 			{
 				slug: 'automotive-muenchen',
+				...BANDS['automotive-muenchen'],
 				name: 'Automobilhersteller München',
+				shortName: 'Automobilhersteller München',
 				sector: 'Automotive',
 				period: '08/2023 - 09/2024',
 				scaleValue: '15.000+',
@@ -185,7 +217,9 @@ export const de: SiteContent = {
 			},
 			{
 				slug: 'bundesbehoerde',
+				...BANDS['bundesbehoerde'],
 				name: 'Bundesbehörde',
+				shortName: 'Bundesbehörde',
 				sector: 'Öffentlicher Sektor',
 				period: '08/2025 - 01/2026',
 				scaleValue: 'ca. 7.000',
@@ -210,7 +244,9 @@ export const de: SiteContent = {
 			},
 			{
 				slug: 'greenfield-cvad',
+				...BANDS['greenfield-cvad'],
 				name: 'Kirchliche Einrichtung, Greenfield-Aufbau',
+				shortName: 'Greenfield-Aufbau',
 				sector: 'Non-Profit',
 				period: '03/2025 - heute',
 				scaleValue: 'ca. 700',
@@ -237,7 +273,9 @@ export const de: SiteContent = {
 			},
 			{
 				slug: 'cvad-betrieb',
+				...BANDS['cvad-betrieb'],
 				name: 'Kirchliche Einrichtung, Betrieb',
+				shortName: 'Betrieb',
 				sector: 'Non-Profit',
 				period: '10/2024 - heute',
 				scaleValue: 'ca. 700',
@@ -254,6 +292,90 @@ export const de: SiteContent = {
 				outcome:
 					'Die Abläufe sind dokumentiert und damit nicht mehr an einzelne Personen gebunden.',
 				stack: ['Citrix Virtual Apps & Desktops', 'Ivanti', 'Active Directory', 'PowerShell']
+			}
+		]
+	},
+	projects: {
+		title: 'Eigene Projekte',
+		intro: 'Apps, die ich selbst entworfen und gebaut habe.',
+		items: [
+			{
+				id: 'tabiyume',
+				name: 'Tabiyume',
+				tagline: 'App zur Reiseplanung',
+				description:
+					'Allein umgesetzt, von der Idee bis zum Deployment.',
+				features: [
+					'Funktioniert offline und gleicht sich mit der Cloud ab',
+					'Gemeinsames Planen in Echtzeit auf einer interaktiven Karte',
+					'Tagesplan mit Zeiten, Kosten und offenen Reservierungen'
+				],
+				stack: TABIYUME_STACK,
+				link: { href: 'https://www.tabiyume.de', label: 'tabiyume.de öffnen' },
+				images: [
+					{
+						src: '/images/projects/tabiyume-planner.webp',
+						alt: 'Tabiyume am Desktop: Karte von Japan mit Reiseroute und Tagesplan',
+						...WIDE
+					},
+					{
+						src: '/images/projects/tabiyume-today.webp',
+						alt: 'Tabiyume am Handy: der heutige Reisetag mit nächstem Ziel',
+						...PHONE
+					}
+				]
+			},
+			{
+				id: 'upkeep',
+				name: 'Upkeep',
+				tagline: 'Deckmanager und Online-Tisch für Magic Commander',
+				description:
+					'Freunde öffnen einen Link und spielen zusammen, jeder im eigenen Browser.',
+				features: [
+					'Bis zu sechs Personen an einem Tisch, ohne Konto',
+					'Lebenspunkte, Karten und Züge erscheinen bei allen gleichzeitig',
+					'Über einen eigenen MCP-Server analysiert Claude Decks und schlägt Änderungen vor'
+				],
+				stack: UPKEEP_STACK,
+				link: { href: 'https://commander.wiredude.de', label: 'Upkeep öffnen' },
+				images: [
+					{
+						src: '/images/projects/upkeep-table.webp',
+						alt: 'Spieltisch in Upkeep mit drei Personen, ihren Karten und dem Spielverlauf',
+						...WIDE
+					},
+					{
+						src: '/images/projects/upkeep-deck.webp',
+						alt: 'Deckeditor in Upkeep mit einem Commander-Deck aus 99 Karten',
+						...WIDE
+					}
+				],
+				note: 'Inoffizielles Fanprojekt. Kartenbilder von Scryfall, © Wizards of the Coast.'
+			},
+			{
+				id: 'forkcast',
+				name: 'Forkcast',
+				tagline: 'Mahlzeiten, Einkauf und Haushaltsbuch für zwei',
+				description:
+					'Eine private App für einen gemeinsamen Haushalt, hier mit Demodaten.',
+				features: [
+					'Aus dem Wochenplan entsteht die Einkaufsliste, sortiert nach Supermarktbereich',
+					'Claude liest Rezepte aus Text oder Screenshot ein',
+					'Nährwerte pro Person, Kassenbons und Budgets an einem Ort'
+				],
+				stack: FORKCAST_STACK,
+				images: [
+					{
+						src: '/images/projects/forkcast-day.webp',
+						alt: 'Forkcast: Tagesplan mit Nährwerten für zwei Personen',
+						...PHONE
+					},
+					{
+						src: '/images/projects/forkcast-shopping.webp',
+						alt: 'Forkcast: Einkaufsliste nach Supermarktbereich',
+						...PHONE
+					}
+				]
 			}
 		]
 	},
@@ -401,17 +523,6 @@ export const de: SiteContent = {
 			}
 		]
 	},
-	project: {
-		title: 'Neben der Plattformarbeit',
-		name: 'Tabiyume',
-		tagline: 'App zur Reiseplanung',
-		description:
-			'Allein umgesetzt, von der Idee bis zum Deployment. Funktioniert offline, gleicht sich mit der Cloud ab und erlaubt gemeinsames Planen in Echtzeit auf einer interaktiven Karte.',
-		stack: TABIYUME_STACK,
-		link: 'https://www.tabiyume.de',
-		cta: 'Projekt ansehen',
-		imageAlt: 'Tabiyume Reiseplanung mit Japan-Karte, Reiseroute und Tagesplanung'
-	},
 	credentials: {
 		title: 'Zertifizierungen',
 		items: [
@@ -453,9 +564,9 @@ export const en: SiteContent = {
 	},
 	nav: {
 		platforms: 'Platforms',
+		projects: 'Projects',
 		approach: 'Approach',
 		career: 'Career',
-		project: 'Project',
 		contact: 'Contact'
 	},
 	hero: {
@@ -470,10 +581,13 @@ export const en: SiteContent = {
 		title: 'Platforms',
 		intro:
 			'Four environments, from architecture through to day-to-day operations. Ordered by size, not by date.',
+		cta: 'View platform',
 		items: [
 			{
 				slug: 'automotive-muenchen',
+				...BANDS['automotive-muenchen'],
 				name: 'Munich automotive manufacturer',
+				shortName: 'Munich automotive manufacturer',
 				sector: 'Automotive',
 				period: '08/2023 - 09/2024',
 				scaleValue: '15,000+',
@@ -502,7 +616,9 @@ export const en: SiteContent = {
 			},
 			{
 				slug: 'bundesbehoerde',
+				...BANDS['bundesbehoerde'],
 				name: 'Federal agency',
+				shortName: 'Federal agency',
 				sector: 'Public sector',
 				period: '08/2025 - 01/2026',
 				scaleValue: '~7,000',
@@ -527,7 +643,9 @@ export const en: SiteContent = {
 			},
 			{
 				slug: 'greenfield-cvad',
+				...BANDS['greenfield-cvad'],
 				name: 'Religious institution, greenfield build',
+				shortName: 'Greenfield build',
 				sector: 'Non-profit',
 				period: '03/2025 - present',
 				scaleValue: '~700',
@@ -554,7 +672,9 @@ export const en: SiteContent = {
 			},
 			{
 				slug: 'cvad-betrieb',
+				...BANDS['cvad-betrieb'],
 				name: 'Religious institution, operations',
+				shortName: 'Operations',
 				sector: 'Non-profit',
 				period: '10/2024 - present',
 				scaleValue: '~700',
@@ -570,6 +690,90 @@ export const en: SiteContent = {
 				],
 				outcome: 'The routines are documented and no longer tied to individual people.',
 				stack: ['Citrix Virtual Apps & Desktops', 'Ivanti', 'Active Directory', 'PowerShell']
+			}
+		]
+	},
+	projects: {
+		title: 'My own projects',
+		intro: 'Apps I designed and built myself.',
+		items: [
+			{
+				id: 'tabiyume',
+				name: 'Tabiyume',
+				tagline: 'Trip-planning app',
+				description:
+					'Built entirely on my own, from the first idea to deployment.',
+				features: [
+					'Works offline and syncs to the cloud',
+					'People plan together in real time on an interactive map',
+					'Daily schedule with times, costs and open reservations'
+				],
+				stack: TABIYUME_STACK,
+				link: { href: 'https://www.tabiyume.de', label: 'Open tabiyume.de' },
+				images: [
+					{
+						src: '/images/projects/tabiyume-planner.webp',
+						alt: 'Tabiyume on the desktop: map of Japan with route and daily schedule',
+						...WIDE
+					},
+					{
+						src: '/images/projects/tabiyume-today.webp',
+						alt: 'Tabiyume on a phone: today with the next stop',
+						...PHONE
+					}
+				]
+			},
+			{
+				id: 'upkeep',
+				name: 'Upkeep',
+				tagline: 'Deck manager and online table for Magic Commander',
+				description:
+					'Friends open a link and play together, each in their own browser.',
+				features: [
+					'Up to six people at one table, no account needed',
+					'Life totals, cards and turns update for everyone at once',
+					'Through its own MCP server, Claude analyses decks and proposes changes'
+				],
+				stack: UPKEEP_STACK,
+				link: { href: 'https://commander.wiredude.de', label: 'Open Upkeep' },
+				images: [
+					{
+						src: '/images/projects/upkeep-table.webp',
+						alt: 'Game table in Upkeep with three players, their cards and the game log',
+						...WIDE
+					},
+					{
+						src: '/images/projects/upkeep-deck.webp',
+						alt: 'Deck editor in Upkeep with a Commander deck of 99 cards',
+						...WIDE
+					}
+				],
+				note: 'Unofficial fan project. Card images from Scryfall, © Wizards of the Coast.'
+			},
+			{
+				id: 'forkcast',
+				name: 'Forkcast',
+				tagline: 'Meals, shopping and household budget for two',
+				description:
+					'A private app for one shared household, shown here with demo data.',
+				features: [
+					'The weekly plan turns into a shopping list, sorted by supermarket section',
+					'Claude reads recipes from text or a screenshot',
+					'Nutrition per person, receipts and budgets in one place'
+				],
+				stack: FORKCAST_STACK,
+				images: [
+					{
+						src: '/images/projects/forkcast-day.webp',
+						alt: 'Forkcast: daily plan with nutrition for two people',
+						...PHONE
+					},
+					{
+						src: '/images/projects/forkcast-shopping.webp',
+						alt: 'Forkcast: shopping list by supermarket section',
+						...PHONE
+					}
+				]
 			}
 		]
 	},
@@ -715,17 +919,6 @@ export const en: SiteContent = {
 				]
 			}
 		]
-	},
-	project: {
-		title: 'Alongside the platform work',
-		name: 'Tabiyume',
-		tagline: 'Trip-planning app',
-		description:
-			'Built entirely on my own, from the first idea to deployment. It works offline, syncs to the cloud, and lets people plan together in real time on an interactive map.',
-		stack: TABIYUME_STACK,
-		link: 'https://www.tabiyume.de',
-		cta: 'View project',
-		imageAlt: 'Tabiyume trip planner showing a map of Japan, itinerary and daily schedule'
 	},
 	credentials: {
 		title: 'Certifications',

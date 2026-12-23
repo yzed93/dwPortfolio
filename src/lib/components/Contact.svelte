@@ -1,11 +1,19 @@
 <script lang="ts">
 	import type { SiteContent } from '$lib/content';
-	import { reveal } from '$lib/actions/reveal';
+	import { bandStack } from '$lib/bands';
 	import CvButton from './CvButton.svelte';
 	import Copy from 'phosphor-svelte/lib/Copy';
 	import Check from 'phosphor-svelte/lib/Check';
 
 	let { content }: { content: SiteContent } = $props();
+
+	let platforms = $derived(content.platforms.items);
+	let bands = $derived(
+		bandStack(
+			platforms.map((platform) => platform.users),
+			{ perUser: 104 / 15000, top: 0, bend: 900, gaps: [0, 8, 8, 8] }
+		)
+	);
 
 	/*
 		A mailto link only helps someone whose mail client is wired to the
@@ -61,144 +69,187 @@
 	last thing that has to be true before someone writes the email, so they
 	belong next to the address, not three screens above it.
 -->
-<section id="contact" class="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
-	<div use:reveal class="grid gap-10 border-t border-ink/15 pt-10 lg:grid-cols-[1fr_0.62fr] lg:gap-16">
-		<div>
-			<h2 class="section-head text-ink">{content.contact.title}</h2>
-			<p class="mt-4 max-w-[44ch] leading-relaxed text-ink-soft">{content.contact.intro}</p>
+<section id="contact" class="contact">
+	<div class="wrap">
+		<h2 class="section-head">{content.contact.title}</h2>
+		<p class="intro">{content.contact.intro}</p>
 
-			<div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-				<a
-					bind:this={mailLink}
-					href="mailto:{content.contact.email}"
-					class="contact-mail inline-flex min-h-11 max-w-full items-center break-words font-[family-name:var(--font-display)] text-[clamp(1.35rem,4vw,2.5rem)] leading-tight font-semibold text-accent-on-paper transition-colors"
-				>
-					{content.contact.email}
-				</a>
+		<a bind:this={mailLink} href="mailto:{content.contact.email}" class="contact-mail"
+			>{content.contact.email}</a
+		>
 
+		<div class="actions">
+			<!--
+				The accessible name stays "copy" through every state. A button whose
+				name changes to "copied" is a button that now claims to do something
+				it does not do, and paired with the status region below it would
+				announce the same outcome twice.
+			-->
+			<button
+				type="button"
+				onclick={copyAddress}
+				aria-label={content.contact.copy}
+				data-state={copyState}
+				class="action copy-button"
+			>
+				<span class="copy-icon" aria-hidden="true">
+					<span class="copy-face" data-visible={copyState === 'idle'}>
+						<Copy size={18} weight="bold" />
+					</span>
+					<span class="copy-face" data-visible={copyState !== 'idle'}>
+						<Check size={18} weight="bold" />
+					</span>
+				</span>
 				<!--
-					The accessible name stays "copy" through every state. A button
-					whose name changes to "copied" is a button that now claims to do
-					something it does not do, and paired with the status region below
-					it would announce the same outcome twice.
+					All three labels occupy one grid cell, so the button is sized by the
+					longest and cannot resize under the cursor that is pressing it.
 				-->
-				<button
-					type="button"
-					onclick={copyAddress}
-					aria-label={content.contact.copy}
-					data-state={copyState}
-					class="copy-button meta flex min-h-11 items-center gap-2 rounded-lg border border-ink/25 px-3 text-ink-soft"
-				>
-					<span class="copy-icon" aria-hidden="true">
-						<span class="copy-face" data-visible={copyState === 'idle'}>
-							<Copy size={14} weight="bold" />
-						</span>
-						<span class="copy-face" data-visible={copyState !== 'idle'}>
-							<Check size={14} weight="bold" />
-						</span>
-					</span>
-					<!--
-						All three labels occupy one grid cell, so the button is sized by
-						the longest and cannot resize under the cursor that is pressing
-						it. Measured before this: it grew from 136px to 165px on click.
-					-->
-					<span class="copy-label" aria-hidden="true">
-						<span class="copy-face" data-visible={copyState === 'idle'}>
-							{content.contact.copy}
-						</span>
-						<span class="copy-face" data-visible={copyState === 'copied'}>
-							{content.contact.copied}
-						</span>
-						<span class="copy-face" data-visible={copyState === 'selected'}>
-							{content.contact.copyFallback}
-						</span>
-					</span>
-				</button>
-			</div>
-			<span role="status" class="sr-only" data-testid="copy-status">
-				{copyState === 'idle' ? '' : copyLabel}
-			</span>
-
-			<p class="mt-8">
-				<CvButton
-					href={content.cv.href}
-					label={content.cv.note}
-					confirmLabel={content.cv.started}
-					class="min-h-12 rounded-lg border border-ink/40 px-5 py-3 text-sm font-medium text-ink hover:border-accent-on-paper hover:text-accent-on-paper"
-				/>
-			</p>
+				<span class="copy-label" aria-hidden="true">
+					<span class="copy-face" data-visible={copyState === 'idle'}>{content.contact.copy}</span>
+					<span class="copy-face" data-visible={copyState === 'copied'}
+						>{content.contact.copied}</span
+					>
+					<span class="copy-face" data-visible={copyState === 'selected'}
+						>{content.contact.copyFallback}</span
+					>
+				</span>
+			</button>
+			<CvButton
+				href={content.cv.href}
+				label={content.cv.note}
+				confirmLabel={content.cv.started}
+				class="action"
+			/>
 		</div>
+		<span role="status" class="sr-only" data-testid="copy-status">
+			{copyState === 'idle' ? '' : copyLabel}
+		</span>
 
-		<div>
-			<h3 class="section-head-quiet text-ink">{content.credentials.title}</h3>
-			<ul class="mt-6 border-t border-ink/15">
+		<div class="credentials">
+			<h3 class="section-head-quiet">{content.credentials.title}</h3>
+			<ul>
 				{#each content.credentials.items as cert (cert.name)}
-					<li class="grid grid-cols-[3.5rem_1fr] gap-4 border-b border-ink/12 py-4">
-						<span class="figure text-sm text-accent-on-paper">{cert.year}</span>
-						<span>
-							<span class="block text-sm leading-snug font-medium text-ink">{cert.name}</span>
-							<span class="meta mt-1 block text-ink-faint">{cert.issuer}</span>
-						</span>
+					<li>
+						<span class="figure">{cert.year}</span>
+						<span>{cert.name}<span class="issuer">{cert.issuer}</span></span>
 					</li>
 				{/each}
 			</ul>
 		</div>
 	</div>
+
+	<!-- The four bands from the first screen, side by side and leaving the page. -->
+	<svg
+		class="bands"
+		viewBox="0 0 1440 188"
+		aria-hidden="true"
+		data-layout-check="ignore"
+	>
+		{#each bands as band, i (platforms[i].slug)}
+			<path
+				d={band.path}
+				stroke="var(--color-{platforms[i].band})"
+				stroke-width={band.width}
+			/>
+		{/each}
+	</svg>
 </section>
 
 <style>
-	/* A hairline rather than a heavy rule, in the same 1px language the rest of
-	   the page uses. It still reads as a link at rest. */
-	.contact-mail {
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.22em;
-		text-decoration-color: color-mix(in srgb, var(--color-accent-on-paper) 45%, transparent);
-		transition: text-decoration-color 220ms ease;
+	.contact {
+		position: relative;
+		overflow: hidden;
+		padding-top: var(--section);
+		background: var(--color-night);
+		color: var(--color-white);
+		--focus: var(--color-yellow);
 	}
-
+	.contact > .wrap {
+		position: relative;
+		z-index: 1;
+	}
+	.intro {
+		margin-top: 1rem;
+		font-size: 1.25rem;
+	}
+	.contact-mail {
+		display: inline-block;
+		margin-top: clamp(1.5rem, 3vw, 2.5rem);
+		font-size: clamp(1.75rem, 7.3vw, 6.5rem);
+		font-weight: 700;
+		line-height: 1.15;
+		letter-spacing: -0.045em;
+		white-space: nowrap;
+		text-decoration: underline;
+		text-decoration-color: transparent;
+		text-decoration-thickness: 0.06em;
+		text-underline-offset: 0.14em;
+		transition: text-decoration-color 180ms ease;
+	}
 	.contact-mail:hover,
 	.contact-mail:focus-visible {
-		text-decoration-color: var(--color-accent-on-paper);
+		text-decoration-color: var(--color-yellow);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 1.5rem;
+		--action: var(--color-white);
+		--on-action: var(--color-night);
+	}
+	.credentials {
+		max-width: 34rem;
+		margin-top: clamp(3rem, 5vw, 4.5rem);
+	}
+	.credentials ul {
+		display: grid;
+		gap: 0.9rem;
+		margin-top: 1.25rem;
+	}
+	.credentials li {
+		display: grid;
+		grid-template-columns: 3.5rem 1fr;
+		gap: 0.75rem;
+		font-weight: 600;
+		line-height: 1.35;
+	}
+	.credentials .figure {
+		letter-spacing: -0.01em;
+	}
+	.issuer {
+		display: block;
+		color: var(--color-sky);
+		font-size: 0.9375rem;
+		font-weight: 500;
+	}
+
+	.bands {
+		position: relative;
+		display: block;
+		width: max(100%, 48rem);
+		margin-top: 2.5rem;
+		overflow: visible;
+	}
+	.bands path {
+		fill: none;
+		stroke-linejoin: miter;
+	}
+	/* Below that the drawing is wider than the page; keep its right end in view. */
+	@media (max-width: 767px) {
+		.bands {
+			margin-left: calc(100vw - 48rem);
+		}
 	}
 
 	.copy-button {
-		position: relative;
-		overflow: hidden;
-		transition:
-			transform 160ms var(--ease-out-strong),
-			border-color 200ms var(--ease-out-strong),
-			color 200ms var(--ease-out-strong);
+		cursor: pointer;
 	}
-
-	.copy-button::after {
-		position: absolute;
-		right: 0;
-		bottom: 0;
-		left: 0;
-		height: 2px;
-		content: '';
-		background: var(--color-accent-on-paper);
-		transform: scaleX(0);
-		transform-origin: left center;
-		transition: transform 220ms var(--ease-out-strong);
-	}
-
-	.copy-button:active {
-		transform: scale(0.97);
-	}
-
 	.copy-button[data-state='copied'],
 	.copy-button[data-state='selected'] {
-		border-color: var(--color-accent-on-paper);
-		color: var(--color-accent-on-paper);
+		background: var(--color-yellow);
+		color: var(--color-deep);
 	}
-
-	.copy-button[data-state='copied']::after,
-	.copy-button[data-state='selected']::after {
-		transform: scaleX(1);
-	}
-
 	.copy-button[data-state='copied'] .copy-icon,
 	.copy-button[data-state='selected'] .copy-icon {
 		transform: translateY(-1px) scale(1.08);
@@ -238,24 +289,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.contact-mail,
-		.copy-button {
-			transition-property: border-color, color;
-		}
-		.copy-button::after {
-			transition-property: opacity;
-			transform: scaleX(1);
-			opacity: 0;
-		}
-		.copy-button[data-state='copied']::after,
-		.copy-button[data-state='selected']::after {
-			opacity: 1;
-		}
 		.copy-button[data-state='copied'] .copy-icon,
 		.copy-button[data-state='selected'] .copy-icon {
-			transform: none;
-		}
-		.copy-button:active {
 			transform: none;
 		}
 		.copy-face[data-visible='false'] {

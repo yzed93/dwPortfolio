@@ -50,7 +50,7 @@
 </div>
 
 <style>
-	.private-world { --wine: #541b2c; --deep-wine: #3c1321; --gold: #c4a365; --paper: #f3eee4; --ink: #482332; background: var(--paper); color: var(--ink); min-height: 100vh; font-family: var(--font-sans); overflow: clip; }
+	.private-world { --wine: #541b2c; --deep-wine: #3c1321; --gold: #c4a365; --paper: #f3eee4; --ink: #482332; background: var(--paper); color: var(--ink); min-height: 100vh; --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; --font-display: 'Newsreader Variable', ui-serif, Georgia, serif; font-family: var(--font-sans); overflow: clip; }
 	.private-world ::selection { background: var(--gold); color: var(--deep-wine); }
 	.private-world :global(svg) { display: block; flex-shrink: 0; }
 	.icon { display: inline-flex; }

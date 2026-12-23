@@ -4,14 +4,15 @@
 	The suite is split in two on purpose. "Durable" rules survived the redesign
 	because they encode judgements that are independent of any one composition
 	(palette, dash characters, radius discipline, accessibility, assets). The
-	"redesign" rules encode the current direction: a recruiter-facing dossier
-	that leads with platform scale and resolves the career change visually.
+	"redesign" rules encode the current direction, Leitband: flat bands whose
+	width is the number of users, one colour per platform, 45 degree turns.
 
 	Rewrite the second group when the composition changes on purpose. Never
 	delete a check to make a build pass.
 */
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { extname } from 'node:path';
+import { bandStack } from '../src/lib/bands.ts';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const exists = (path) => existsSync(new URL(`../${path}`, import.meta.url));
@@ -23,12 +24,12 @@ const sourceText = readdirSync(sourceRoot, { recursive: true })
 
 const files = {
 	hero: read('src/lib/components/Hero.svelte'),
-	architecturePlate: read('src/lib/components/ArchitecturePlate.svelte'),
 	platforms: read('src/lib/components/Platforms.svelte'),
 	approach: read('src/lib/components/Approach.svelte'),
 	careerAxis: read('src/lib/components/CareerAxis.svelte'),
-	careerField: read('src/lib/components/CareerField.svelte'),
-	sideProject: read('src/lib/components/SideProject.svelte'),
+	projects: read('src/lib/components/Projects.svelte'),
+	privateSite: read('src/lib/components/PrivateSite.svelte'),
+	privateGate: read('src/lib/components/PrivateGate.svelte'),
 	contact: read('src/lib/components/Contact.svelte'),
 	cvButton: read('src/lib/components/CvButton.svelte'),
 	nav: read('src/lib/components/Nav.svelte'),
@@ -41,39 +42,96 @@ const files = {
 	pkg: read('package.json')
 };
 
+/* Everything a business visitor sees. The private page has its own rules. */
+const business = [
+	files.hero, files.platforms, files.projects, files.approach, files.careerAxis,
+	files.contact, files.cvButton, files.nav, files.caseStudy, files.styles
+].join('\n');
+
+/* WCAG contrast, so the colour pairs are measured instead of trusted. */
+const token = (name) => files.styles.match(new RegExp(`--color-${name}: (#[0-9a-f]{6})`))?.[1];
+const luminance = (hex) => {
+	const [r, g, b] = [1, 3, 5]
+		.map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+		.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+	const [hi, lo] = [luminance(token(a)), luminance(token(b))].sort((x, y) => y - x);
+	return (hi + 0.05) / (lo + 0.05);
+};
+
+/* One entry per platform and language, read from the content file. */
+const platformUsers = [
+	...files.content.matchAll(/^\t(?:'([^']+)'|(\w+)): \{ users: (\d+), band: '(\w+)' \}/gm)
+].map((m) => ({ slug: m[1] ?? m[2], users: Number(m[3]), band: m[4] }));
+
 const checks = [
 	// ---------------------------------------------------------------- durable
 	[
-		'Hero uses an editorial split instead of a centred stage',
-		files.hero.includes('lg:grid-cols-[1.08fr_0.92fr]') &&
-			files.hero.includes('<ArchitecturePlate />') &&
-			files.hero.includes('font-[family-name:var(--font-display)]')
+		'Band width is the number of users, in every drawing',
+		(() => {
+			const users = platformUsers.map((p) => p.users);
+			const bands = bandStack(users, { perUser: 0.02, top: 100, bend: 500, gaps: [0, 0, 30, 30] });
+			return (
+				users.length === 4 &&
+				bands.every((band, i) => Math.abs(band.width / users[i] - 0.02) < 1e-6) &&
+				[files.hero, files.platforms, files.contact].every((file) => file.includes('bandStack('))
+			);
+		})()
 	],
-	['Hero leaves breathing room below the fixed navigation', files.hero.includes('md:pt-36')],
 	[
-		'Hero replaces the generative particle object with a lightweight topology',
-		// The two particle components and the three.js dependency they carried
-		// are gone rather than merely unused, so this asserts their absence from
-		// the tree instead of their absence from one import list.
+		'The band width agrees with the figure printed on it',
+		platformUsers.every(({ slug, users }) => {
+			const printed = [
+				...files.content.matchAll(
+					new RegExp(`slug: '${slug}',[\\s\\S]*?scaleValue: '([^']+)'`, 'g')
+				)
+			].map((m) => Number(m[1].replace(/\D/g, '')));
+			return printed.length === 2 && printed.every((value) => value === users);
+		})
+	],
+	[
+		'Each platform keeps one colour of its own on the overview and its page',
+		new Set(platformUsers.map((p) => p.band)).size === 4 &&
+			[files.hero, files.platforms, files.caseStudy].every((file) => /--color-\{\w+(\[i\])?\.band\}/.test(file))
+	],
+	[
+		'The first screen carries name, role, proof, contact and CV',
+		['content.hero.role', 'content.hero.positioning', 'platform.scaleValue', 'content.hero.ctaContact', 'content.cv.href'].every(
+			(part) => files.hero.includes(part)
+		) && files.hero.includes('100svh')
+	],
+	[
+		'No generative hero object and no 3D dependency',
 		!exists('src/lib/components/Hero3D.svelte') &&
 			!exists('src/lib/components/MobileHeroParticles.svelte') &&
-			!files.pkg.includes('"three"') &&
-			files.architecturePlate.includes('system-flow') &&
-			files.architecturePlate.includes('automation-band')
+			!files.pkg.includes('"three"')
 	],
 	[
-		'Recruiter proof is visible in the first viewport',
-		files.architecturePlate.includes('Citrix CVAD') &&
-			files.architecturePlate.includes('PowerShell-Orchestrierung') &&
-			files.hero.includes('Citrix / Azure / PowerShell / Operations')
+		'The seven Leitband colours stay locked',
+		Object.entries({
+			sky: '#a9d8f0', blue: '#0f4c9c', green: '#2f9e58', orange: '#f28a1e',
+			yellow: '#ffd02e', night: '#0b2f63', white: '#ffffff'
+		}).every(([name, value]) => token(name) === value)
 	],
 	[
-		'Warm paper, graphite and cobalt palette stays locked',
-		files.styles.includes('--color-paper: #f3f0e8') &&
-			files.styles.includes('--color-paper-raised: #e8e3d8') &&
-			files.styles.includes('--color-ink: #191b19') &&
-			files.styles.includes('--color-signal: #3157c8') &&
-			files.styles.includes('--color-accent-on-paper: #3157c8')
+		'Text on every band and ground clears 4.5:1',
+		[
+			['white', 'blue'], ['deep', 'green'], ['deep', 'orange'], ['deep', 'yellow'],
+			['night', 'sky'], ['night', 'white'], ['white', 'night'], ['sky', 'night'],
+			['white', 'stage'], ['blue', 'white']
+		].every(([text, ground]) => contrast(text, ground) >= 4.5)
+	],
+	[
+		'The business side stays flat: no gradient, shadow or rounded corner',
+		!/gradient\(|box-shadow|border-radius|rounded-|backdrop-filter/.test(business)
+	],
+	[
+		'Lines turn at 45 degrees only',
+		// `rotate(45deg)`, the quarter and half turns of type, and nothing between.
+		[...business.matchAll(/rotate(?:\(|: )(-?\d+(?:\.\d+)?)deg/g)].every((m) => Number(m[1]) % 45 === 0) &&
+			!/skew/.test(business)
 	],
 	[
 		'No orphaned components and no dependency without an import',
@@ -127,21 +185,22 @@ const checks = [
 	],
 	[
 		'Required image assets exist',
-		exists('static/images/tabiyume-planner.jpg') &&
+		['tabiyume-planner', 'tabiyume-today', 'upkeep-table', 'upkeep-deck', 'forkcast-day', 'forkcast-shopping'].every((name) =>
+			exists(`static/images/projects/${name}.webp`) && files.content.includes(`/${name}.webp`)
+		) &&
 			exists('static/images/portfolio-og.jpg') &&
 			exists('static/images/portfolio-mobile-hero.jpg')
 	],
 
 	// --------------------------------------------------------------- redesign
 	[
-		'Typography pairs Newsreader with the Geist text and mono faces',
-		files.styles.includes("'Newsreader Variable'") &&
-		files.styles.includes("'Geist Variable'") &&
-			files.styles.includes("'Geist Mono Variable'") &&
-			!sourceText.includes('bricolage') &&
-			!sourceText.includes('space-grotesk') &&
-			files.pkg.includes('@fontsource-variable/geist') &&
-			files.pkg.includes('@fontsource-variable/newsreader')
+		'One self-hosted grotesk for business, the private page keeps its own faces',
+		files.styles.includes("--font-sans: 'Archivo Variable'") &&
+			files.pkg.includes('@fontsource-variable/archivo') &&
+			!/font-mono|font-display|serif;/.test(business.replace(/sans-serif;/g, '')) &&
+			files.privateSite.includes("--font-sans: 'Geist Variable'") &&
+			files.privateSite.includes("--font-display: 'Newsreader Variable'") &&
+			files.privateGate.includes("--font-sans: 'Geist Variable'")
 	],
 	[
 		'The CV ships as an asset and is reachable from hero and contact',
@@ -153,20 +212,17 @@ const checks = [
 			files.cvButton.includes('download')
 	],
 	[
-		'The hero diagram explains the platform work instead of repeating project scale',
+		'The scale figure lives in one place and is never animated upwards',
 		!files.content.includes('stats:') &&
 			!sourceText.includes('countUp') &&
-			files.hero.includes('content.hero.positioning') &&
-			!files.architecturePlate.includes('15.000+') &&
-			['NetScaler', 'Citrix CVAD', 'PowerShell', 'Monitoring', 'SOPs'].every((term) =>
-				files.architecturePlate.includes(term)
-			) &&
+			!files.hero.includes('15.000') &&
 			!/positioning:[^\n]*15[.,]000/.test(files.content) &&
 			/scaleValue: '15\.000\+'/.test(files.content)
 	],
 	[
 		'Platforms lead the page, ordered by scale, linking to their own pages',
-		files.site.indexOf('<Platforms') < files.site.indexOf('<Approach') &&
+		files.site.indexOf('<Platforms') < files.site.indexOf('<Projects') &&
+			files.site.indexOf('<Projects') < files.site.indexOf('<Approach') &&
 			files.platforms.includes('href="/projekte/{platform.slug}"') &&
 			files.platforms.includes('figure') &&
 			// Largest environment first: the automotive platform heads the list.
@@ -190,110 +246,76 @@ const checks = [
 			/Azure Virtual Desktop/.test(files.content)
 	],
 	[
-		'The map is gone and the career reads as one axis',
+		'The career is one line that turns once and grows with every IT step',
 		!exists('src/lib/components/CareerMap.svelte') &&
-			!sourceText.includes('maplibre') &&
+			!sourceText.includes("from 'maplibre") &&
 			!files.pkg.includes('maplibre-gl') &&
-			files.careerAxis.includes('is-dashed') &&
-			files.careerAxis.includes('is-solid')
+			// The turn sits on the second-chance Abitur, one band per later station.
+			files.careerAxis.includes("station.id === 'bos'") &&
+			['lmu', 'itfactum', 'kurzgesagt', 'provectus'].every((id) =>
+				files.careerAxis.includes(`${id}: '`)
+			) &&
+			files.careerAxis.includes('class="line"') &&
+			files.careerAxis.includes('class="track"')
 	],
 	[
-		'The career field resolves scatter into lattice across the section',
-		files.careerField.includes('readTarget') &&
-			files.careerField.includes('MAX_DELAY') &&
-			// The stagger budget has to close, or the last columns never arrive.
-			files.careerField.includes('const SETTLE = 1 - MAX_DELAY') &&
-			files.careerField.includes('IntersectionObserver') &&
-			// Progress is read inside the frame loop, never from a scroll listener.
-			!files.careerField.includes("addEventListener('scroll'")
+		'The reader draws the career line, and it stands without support for that',
+		files.careerAxis.includes('animation-timeline: view()') &&
+			/@supports \(animation-timeline: view\(\)\)[\s\S]{0,80}prefers-reduced-motion: no-preference/.test(files.careerAxis) &&
+			!sourceText.includes("careerAxis.addEventListener('scroll'")
 	],
 	[
-		'The field follows the scroll on a spring, not one to one',
-		files.careerField.includes('const STIFFNESS') &&
-			files.careerField.includes('const DAMPING') &&
-			// Fixed-step integration, so the motion does not change with frame rate.
-			files.careerField.includes('const STEP = 1 / 120') &&
-			files.careerField.includes('while (accumulator >= STEP)') &&
-			// A backgrounded tab hands back a huge delta on return; capping it stops
-			// the spring being launched across the whole field in one frame.
-			files.careerField.includes('Math.min((now - lastTime) / 1000, 0.05)')
+		'Own projects are shown as running apps, linked only where Dennis cleared it',
+		['tabiyume', 'upkeep', 'forkcast'].every((id) =>
+			(files.content.match(new RegExp(`id: '${id}',`, 'g')) ?? []).length === 2
+		) &&
+			// Tabiyume and Upkeep in both languages. Forkcast is a private household app.
+			[...files.content.matchAll(/link: \{ href: '([^']+)'/g)].map((m) => m[1]).sort().join() ===
+				['https://commander.wiredude.de', 'https://commander.wiredude.de', 'https://www.tabiyume.de', 'https://www.tabiyume.de'].join() &&
+			!/github\.com|web\.app/.test(files.content) &&
+			// Upkeep shows card art that is not Dennis's own, so it carries the credit.
+			(files.content.match(/© Wizards of the Coast/g) ?? []).length === 2 &&
+			files.projects.includes('alt={image.alt}') &&
+			files.projects.includes('project.note')
 	],
 	[
-		'The field measures geometry once, not inside every frame',
-		files.careerField.includes('function measureSection') &&
-			// getBoundingClientRect in the frame loop forces a layout flush per
-			// frame, which is what made the field stutter in the first place.
-			!/function readTarget[\s\S]{0,400}getBoundingClientRect/.test(files.careerField)
-	],
-	[
-		'Points are drawn in bands rather than one context state change each',
-		files.careerField.includes('const BANDS') &&
-			// Every point collapses into at most one fill per band.
-			/for \(let b = 0; b < BANDS; b\+\+\)/.test(files.careerField)
-	],
-	[
-		'The field is a backdrop, not a second column',
-		// As a column it dropped below the axis under 1024px. Behind the
-		// stations it holds at every width and the reading order never moves.
-		files.careerAxis.includes('career-field') &&
-			files.careerAxis.includes('absolute inset-y-0 right-0') &&
-			!files.careerAxis.includes('lg:grid-cols-') &&
-			!files.careerAxis.includes('order-first') &&
-			// Masked off the left, so no point ever sits behind a line start.
-			files.careerAxis.includes('mask-image: linear-gradient(to right')
-	],
-	[
-		'The field grid is derived from its box, so cells stay square',
-		files.careerField.includes('const CELL') &&
-			files.careerField.includes('const MAX_POINTS') &&
-			// A fixed row count would stretch cells into stripes now that the
-			// field spans a whole section rather than a fixed panel.
-			!/const (COLS|ROWS) =/.test(files.careerField)
+		'Platforms, projects and stations open natively, one at a time',
+		// Native details with a shared name: keyboard, find in page and a load
+		// without JavaScript all work, and closed content is out of the tab order.
+		[['platforms', 'platform'], ['projects', 'project'], ['careerAxis', 'station']].every(
+			([file, name]) => files[file].includes(`name="${name}"`) && files[file].includes('<summary>')
+		) && [files.platforms, files.projects].every((file) => file.includes('open={i === 0}'))
 	],
 	[
 		'No closing reflection on the career axis',
 		!files.content.includes('closing:') && !files.careerAxis.includes('career.closing')
 	],
 	[
-		'The field paints outside the frame loop as well',
-		files.careerField.includes('function paintOnce') &&
-			files.careerField.includes('prefers-reduced-motion')
-	],
-	[
 		'Section headings carry two tiers instead of one',
 		files.styles.includes('.section-head {') &&
 			files.styles.includes('.section-head-quiet {') &&
-			[files.platforms, files.careerAxis, files.contact].every((file) =>
-				file.includes('class="section-head ')
+			[files.platforms, files.projects, files.approach, files.careerAxis, files.contact].every((file) =>
+				file.includes('class="section-head"')
 			) &&
 			[files.approach, files.contact].every((file) => file.includes('section-head-quiet')) &&
 			!/text-5xl font-extrabold/.test(sourceText)
 	],
 	[
-		'List markers are hairlines, not dots',
+		'List markers are short bands, not dots',
 		files.styles.includes('.rule-item {') &&
-			[files.platforms, files.careerAxis, files.caseStudy].some((file) =>
+			[files.projects, files.careerAxis, files.caseStudy].every((file) =>
 				file.includes('rule-item')
 			) &&
 			!/h-1 w-1 shrink-0 rounded-full/.test(sourceText)
 	],
 	[
-		'Figures are written, labels are machine-set, and both stay in columns',
-		/*
-			The split is the point. `meta` labels machinery and stays monospaced;
-			`figure` covers dates, years and scale, which a person wrote about
-			themselves, and those are set in the display italic. Tabular numerals
-			are non-negotiable on both, because each of them stacks into a column
-			somewhere and proportional digits would let the column drift.
-		*/
-		/\.figure \{[^}]*font-family: var\(--font-display\)/.test(files.styles) &&
-			/\.figure \{[^}]*font-style: italic/.test(files.styles) &&
-			/\.figure \{[^}]*tabular-nums/.test(files.styles) &&
-			/\.meta \{[^}]*font-family: var\(--font-mono\)/.test(files.styles) &&
-			files.styles.includes('newsreader/opsz-italic.css') &&
-			// Dates belong to the written side, not the machine side.
-			files.platforms.includes('figure text-sm text-ink-faint">{platform.period}') &&
-			files.careerAxis.includes('{station.period}')
+		'Figures stay in columns',
+		// Counts and years stack, and proportional digits would let them drift.
+		/\.figure \{[^}]*tabular-nums/.test(files.styles) &&
+			/\.meta \{[^}]*tabular-nums/.test(files.styles) &&
+			[files.hero, files.platforms, files.careerAxis, files.caseStudy].every((file) =>
+				/class="figure/.test(file)
+			)
 	],
 	[
 		'No section or step numbering anywhere',
@@ -308,13 +330,13 @@ const checks = [
 			was still on the page.
 		*/
 		!/['">]0[1-9]['"<]/.test(
-			[files.hero, files.platforms, files.approach, files.careerAxis, files.sideProject,
-			 files.contact, files.architecturePlate, files.caseStudy].join('\n')
+			[files.hero, files.platforms, files.approach, files.careerAxis, files.projects,
+			 files.contact, files.caseStudy].join('\n')
 		)
 	],
 	[
-		'Only the hero role uses an uppercase micro-label',
-		(sourceText.match(/uppercase/g) ?? []).length === 1 && files.hero.includes('uppercase')
+		'No uppercase micro-labels anywhere',
+		!/uppercase/.test(sourceText)
 	],
 	[
 		'Credentials sit beside the contact details, not in a section of their own',
@@ -358,11 +380,12 @@ const checks = [
 	],
 	[
 		'No three-equal-column feature row',
-		// The most worn layout on the web. The one remaining grid-cols-3 is the
-		// case study metadata list, which is three facts and not three cards.
-		!files.approach.includes('grid-cols-3') &&
-			files.platforms.includes('grid-cols-[9rem_1fr_auto]') &&
-			/dl class="[^"]*sm:grid-cols-3/.test(files.caseStudy)
+		// The most worn layout on the web. Three
+		// principles are exactly the content that invites it.
+		!/grid-cols-3|repeat\(3,|1fr 1fr 1fr/.test(files.approach) &&
+			// The principles step down at 45 degrees instead of standing in a row.
+			files.approach.includes('margin-left: calc(var(--step) * var(--i))') &&
+			files.approach.includes('grid-auto-rows: var(--step)')
 	],
 	[
 		'Copy carries no marketing filler',
@@ -375,10 +398,9 @@ const checks = [
 		// Six sections, six grid signatures. Two sections sharing one is the
 		// point at which a page starts reading as a template.
 		new Set(
-			[files.hero, files.platforms, files.approach, files.sideProject, files.contact]
-				.map((file) => (file.match(/grid-cols-\[[^\]]*\]/g) ?? []).sort().join('|'))
-				.filter(Boolean)
-		).size >= 3
+			[files.hero, files.platforms, files.projects, files.approach, files.careerAxis, files.contact]
+				.map((file) => (file.match(/grid-template-columns: [^;]+/g) ?? []).sort().join('|'))
+		).size === 6
 	],
 
 	// ---------------------------------------------------------------- delight
@@ -409,65 +431,33 @@ const checks = [
 			files.contact.includes('aria-label={content.contact.copy}')
 	],
 	[
-		'The career axis draws itself as stations arrive',
-		// The dashed to solid change at the second-chance Abitur becomes an event
-		// the reader watches, rather than a difference they may never register.
-		files.careerAxis.includes('transform: scaleY(0)') &&
-			files.careerAxis.includes('.station:global(.is-visible) .axis-line') &&
-			// Reduced motion keeps the rule, drops only the drawing.
-			/prefers-reduced-motion[\s\S]*transform: scaleY\(1\)/.test(files.careerAxis)
+		'Station detail is available on request, the current role from the start',
+		files.careerAxis.includes('station.bullets.length > 1') &&
+			files.careerAxis.includes('open={i === stations.length - 1}') &&
+			files.careerAxis.includes('content.career.detail') &&
+			files.content.includes("detail: 'Aufgaben'")
 	],
 	[
-		'The current role reads as open ended',
-		// No end date, so no end to its rule: it fades instead of stopping, and
-		// the node is ringed. Static, because this is passed on every scroll.
-		files.careerAxis.includes('is-open-ended') &&
-			/\.station\.is-open-ended \.axis-line[\s\S]{0,220}mask-image/.test(files.careerAxis) &&
-			!/is-open-ended[\s\S]{0,400}animation:/.test(files.careerAxis)
+		'Hover feedback is gated to real pointers, focus gets its own',
+		[files.hero, files.platforms, files.nav].every((file) =>
+			file.includes('@media (hover: hover) and (pointer: fine)')
+		) &&
+			[files.hero, files.platforms, files.projects].every((file) => file.includes(':focus-visible'))
 	],
 	[
-		'Station detail is available on request, natively',
-		// The bullets existed in the content and were rendered for one station
-		// out of eight. Native details, so keyboard, screen readers and a
-		// no-JavaScript load all get it without anything being wired up.
-		files.careerAxis.includes('<details') &&
-			files.careerAxis.includes('station.bullets.length > 1') &&
-			files.careerAxis.includes('open={isCurrent}') &&
-			files.content.includes("detail: 'Aufgaben'") &&
-			// Touch target on the toggle.
-			files.careerAxis.includes('min-h-11')
-	],
-	[
-		'Row feedback is direction aware and gated to real pointers',
-		files.platforms.includes('function anchorSweep') &&
-			files.platforms.includes('--sweep-origin') &&
-			files.platforms.includes('@media (hover: hover) and (pointer: fine)') &&
-			// Keyboard focus has no entry side, so it draws from the reading edge.
-			files.platforms.includes('.platform-row:focus-visible::after')
-	],
-	[
-		'Delight motion stays inside the motion budget and folds under reduced motion',
+		'Interface motion stays short and folds under reduced motion',
 		files.styles.includes('--ease-out-strong') &&
-			// Nothing in the three details runs longer than the 300ms UI ceiling.
-			![
-				files.cvButton,
-				files.contact,
-				files.platforms
-			].some((file) => /transition:[^;]*?(\d{3,})ms/.test(file) && /[4-9]\d\dms|\d{4}ms/.test(file)) &&
-			[read('src/lib/components/CvButton.svelte'), files.contact, files.platforms].every((file) =>
-				file.includes('prefers-reduced-motion: reduce')
-			)
-	],
-	[
-		'Five restrained delight details are present and motion-safe',
-		files.architecturePlate.includes('topology-node-in') &&
-			files.hero.includes('hero-contact-arrow') &&
-			files.nav.includes('mobile-menu-panel') &&
-			files.approach.includes('approach-row') &&
-			files.contact.includes('.copy-button::after') &&
-			[files.architecturePlate, files.hero, files.nav, files.approach, files.contact].every(
+			// A stage crossing the page may take longer than a button, never a second.
+			[...business.matchAll(/(\d+)ms/g)].every((m) => Number(m[1]) <= 1100) &&
+			[files.hero, files.platforms, files.projects, files.careerAxis, files.contact, files.cvButton, files.nav, files.caseStudy, files.styles].every(
 				(file) => file.includes('prefers-reduced-motion')
 			)
+	],
+	[
+		'The bands draw in once and are complete without the animation',
+		files.hero.includes('backwards') &&
+			!/\.bands path \{[^}]*stroke-dash/.test(files.hero) &&
+			!/infinite/.test(business)
 	],
 
 	[

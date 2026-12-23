@@ -1,138 +1,61 @@
 @import 'tailwindcss';
 
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
-@import '@fontsource-variable/newsreader';
 /*
-	The italic is a separate file and was never pulled in. It carries the
-	calligraphic forms the roman does not, which is what makes it the right
-	face for dates and figures: written rather than measured.
+	Archivo speaks for the whole business side. Geist and Newsreader stay in
+	the bundle for one reason: the private page owns them and pins them itself.
 */
+@import '@fontsource-variable/archivo';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/newsreader';
 @import '@fontsource-variable/newsreader/opsz-italic.css';
 
 /*
-	The site uses one light editorial palette. The legacy `/light` comparison
-	route still sets its data attribute, so both token scopes intentionally carry
-	the same values until that route is removed.
-
-	Plain `@theme` on purpose, not `@theme inline`: inline would bake literal
-	values into each utility and prevent scoped token overrides.
+	Leitband. Flat colours, no gradients, no shadows, no rounded corners, and
+	lines that only ever run at 0, 45 or 90 degrees. Each platform owns one band
+	colour and keeps it everywhere, including on its own page.
 */
 @theme {
-	/*
-		One family across the page. Geist carries display and text, Geist Mono
-		carries every figure, period and label: in a document whose whole job is
-		"how big were these platforms", the numbers deserve their own voice, and
-		tabular figures keep columns of years from wobbling.
-	*/
-	--font-display: 'Newsreader Variable', ui-serif, Georgia, serif;
-	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-	--font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+	--font-sans: 'Archivo Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
-	/*
-		The built-in CSS easings are too weak to read as intentional. These are
-		the stronger variants; entering elements use the ease-out, because it
-		moves immediately, which is the moment the eye is on.
-	*/
 	--ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 	--ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 
-	/* Warm editorial paper, graphite type and one decisive cobalt accent. */
-	--color-paper: #f3f0e8;
-	--color-paper-raised: #e8e3d8;
-	--color-ink: #191b19;
-	--color-ink-soft: #50534f;
-	/* Clears 4.5:1 even on the darker raised-paper surface at small meta sizes. */
-	--color-ink-faint: #626660;
-	--color-line: #cbc6ba;
+	--color-sky: #a9d8f0;
+	--color-blue: #0f4c9c;
+	--color-green: #2f9e58;
+	--color-orange: #f28a1e;
+	--color-yellow: #ffd02e;
+	--color-night: #0b2f63;
+	--color-white: #ffffff;
 
-	/* Cobalt is the only accent; white text gives the filled CTA 7.2:1 contrast. */
-	--color-signal: #3157c8;
-	--color-on-signal: #ffffff;
-	--color-accent-on-paper: #3157c8;
-	--color-accent-on-ink: #9bb0f2;
-	--color-hero-wine: #3157c8;
-	--color-hero-wine-light: #7089dc;
-	--color-hero-blue: #1d3b91;
-	--color-hero-blue-light: #9bb0f2;
-
-	/* Content surfaces remain in the same warm paper family. */
-	--color-card: #faf8f2;
-	--color-card-border: #cbc6ba;
-	--color-card-ink: #191b19;
-	--color-card-ink-soft: #50534f;
-	--color-card-ink-faint: #626660;
-	--color-card-accent: #3157c8;
-	--color-card-line: #cbc6ba;
-}
-
-[data-theme='light'] {
-	--color-paper: #f3f0e8;
-	--color-paper-raised: #e8e3d8;
-	--color-ink: #191b19;
-	--color-ink-soft: #50534f;
-	--color-ink-faint: #626660;
-	--color-line: #cbc6ba;
-
-	--color-accent-on-paper: #3157c8;
-	--color-accent-on-ink: #9bb0f2;
-
-	--color-card: #faf8f2;
-	--color-card-border: #cbc6ba;
-	--color-card-ink: #191b19;
-	--color-card-ink-soft: #50534f;
-	--color-card-ink-faint: #626660;
-	--color-card-accent: #3157c8;
-	--color-card-line: #cbc6ba;
+	/* The dark stage behind Upkeep, whose own interface is this dark. */
+	--color-stage: #17171a;
+	/*
+		Text on green, orange and yellow. Night blue only reaches 3.9:1 on the
+		green, this deeper cut of the same hue clears 4.5:1 on all three.
+	*/
+	--color-deep: #04142e;
 }
 
 html {
 	color-scheme: light;
-	scrollbar-color: color-mix(in srgb, var(--color-ink) 34%, transparent)
-		var(--color-paper-raised);
+	scroll-behavior: smooth;
+	/* Lets the disclosure panels animate to their natural size. */
+	interpolate-size: allow-keywords;
+	scrollbar-color: var(--color-night) var(--color-sky);
 	scrollbar-width: thin;
 }
 
-html[data-theme='light'] {
-	color-scheme: light;
-}
-
 body {
-	background-color: var(--color-paper);
-	background-image: repeating-linear-gradient(
-		90deg,
-		transparent 0,
-		transparent calc(8.333vw - 1px),
-		color-mix(in srgb, var(--color-ink) 2.4%, transparent) calc(8.333vw - 1px),
-		color-mix(in srgb, var(--color-ink) 2.4%, transparent) 8.333vw
-	);
-	color: var(--color-ink);
+	background-color: var(--color-white);
+	color: var(--color-night);
 	font-family: var(--font-sans);
 	-webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-	background: color-mix(in srgb, var(--color-signal) 24%, var(--color-paper));
-	color: var(--color-ink);
-}
-
-::-webkit-scrollbar {
-	width: 10px;
-	height: 10px;
-}
-
-::-webkit-scrollbar-track {
-	background: var(--color-paper-raised);
-}
-
-::-webkit-scrollbar-thumb {
-	border: 3px solid var(--color-paper-raised);
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--color-ink) 34%, transparent);
-}
-
-::-webkit-scrollbar-thumb:hover {
-	background: color-mix(in srgb, var(--color-ink) 52%, transparent);
+	background: var(--color-yellow);
+	color: var(--color-deep);
 }
 
 h1,
@@ -146,102 +69,109 @@ li {
 	text-wrap: pretty;
 }
 
-html {
-	scroll-behavior: smooth;
+:focus-visible {
+	outline: 3px solid var(--focus, var(--color-night));
+	outline-offset: 3px;
 }
 
-:focus-visible {
-	outline: 3px solid var(--color-accent-on-paper);
-	outline-offset: 4px;
+/* Jump targets stop below the fixed header instead of underneath it. */
+#platforms,
+#projects,
+#approach,
+#career,
+#contact {
+	scroll-margin-top: 4rem;
+}
+
+/* The one content column. Bands ignore it on purpose and run off the page. */
+.wrap {
+	width: 100%;
+	padding-inline: var(--gutter);
+}
+
+:root {
+	/* On very wide windows the gutter grows, so text and bands share one edge. */
+	--gutter: max(clamp(1rem, 3.9vw, 3.5rem), (100vw - 110rem) / 2);
+	--section: clamp(4rem, 7vw, 6.5rem);
 }
 
 /*
-	Two heading tiers. `section-head` marks the sections that carry the
-	argument, `section-head-quiet` the supporting ones. Nothing on the page uses
-	a third size, so the reader always knows which level they are on.
+	Two heading tiers. `section-head` names a section, `section-head-quiet` a
+	part inside one. Nothing uses a third size, so the level is always clear.
 */
 .section-head {
-	font-family: var(--font-display);
-	font-size: clamp(2.25rem, 4.2vw, 3.25rem);
-	font-weight: 570;
-	line-height: 0.98;
+	font-size: clamp(2.5rem, 5.9vw, 5.5rem);
+	font-weight: 700;
+	line-height: 0.96;
 	letter-spacing: -0.04em;
 }
 
 .section-head-quiet {
-	font-family: var(--font-display);
-	font-size: clamp(1.625rem, 2.4vw, 2rem);
-	font-weight: 560;
-	line-height: 1.1;
-	letter-spacing: -0.025em;
+	font-size: clamp(1.375rem, 2vw, 1.75rem);
+	font-weight: 700;
+	line-height: 1.12;
+	letter-spacing: -0.02em;
 }
 
-/*
-	Figures, periods, slugs and labels. Tabular numerals so stacked years and
-	user counts line up on their digits instead of drifting.
-*/
-.meta {
-	font-family: var(--font-mono);
-	font-variant-numeric: tabular-nums;
-	font-size: 0.75rem;
-	letter-spacing: 0.01em;
-}
-
-/*
-	Numbers are set in the italic of the display serif, not in the mono.
-
-	The split is deliberate: `meta` stays monospaced because it labels
-	machinery, and product names reading as machine-set is correct. `figure`
-	covers what a person wrote down about themselves, dates and durations and
-	scale, and a monospaced grid gives those the look of console output. The
-	italic has the pen in it.
-
-	Tabular figures stay on, because these numbers stack into columns on the
-	platform list and the career axis, and proportional digits would make the
-	columns drift.
-*/
+/* User counts, years, periods: tabular, so stacked figures share columns. */
 .figure {
-	font-family: var(--font-display);
-	font-style: italic;
 	font-variant-numeric: tabular-nums;
-	font-weight: 500;
-	letter-spacing: 0;
-	/* The italic sits optically small next to the sans at the same size. */
-	font-size: 1.06em;
+	font-weight: 700;
+	letter-spacing: -0.04em;
 }
 
-/*
-	List markers are hairlines, not dots. The page speaks in 1px rules
-	throughout; round bullets were a second, weaker vocabulary on top of it.
-	`currentColor` lets the same rule work on the bordeaux fills and the dark
-	surfaces alike.
-*/
+.meta {
+	font-variant-numeric: tabular-nums;
+	font-size: 0.9375rem;
+	line-height: 1.4;
+}
+
+/* List markers are short square dashes, the smallest band on the page. */
 .rule-item {
 	position: relative;
-	padding-left: 1.05rem;
+	padding-left: 1.5rem;
 }
 
 .rule-item::before {
 	position: absolute;
 	top: 0.62em;
 	left: 0;
-	width: 0.5rem;
-	height: 1px;
+	width: 0.8rem;
+	height: 3px;
 	content: '';
 	background: currentColor;
-	opacity: 0.5;
 }
 
-.reveal {
-	opacity: 0;
-	transform: translateY(28px);
+/*
+	The one control shape. Solid fill, square, 48px tall, with a colour swap on
+	hover. Colours come from the surface it sits on.
+*/
+.action {
+	display: inline-flex;
+	min-height: 3rem;
+	gap: 0.6rem;
+	align-items: center;
+	justify-content: center;
+	padding: 0.7rem 1.25rem;
+	background: var(--action, var(--color-night));
+	color: var(--on-action, var(--color-white));
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.2;
 	transition:
-		opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-		transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+		background-color 160ms ease,
+		color 160ms ease;
 }
-.reveal.is-visible {
-	opacity: 1;
-	transform: translateY(0);
+
+.action:active {
+	transform: translateY(1px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.action:hover {
+		background: var(--on-action, var(--color-white));
+		color: var(--action, var(--color-night));
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -252,16 +182,5 @@ html {
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.001ms !important;
 		scroll-behavior: auto !important;
-	}
-	.reveal {
-		opacity: 1 !important;
-		transform: none !important;
-	}
-}
-
-@media (prefers-reduced-transparency: reduce) {
-	.site-nav-panel {
-		background: var(--color-paper);
-		backdrop-filter: none;
 	}
 }

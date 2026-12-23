@@ -9,11 +9,15 @@
  * overflows its track, so a typecheck, a build and sixty taste checks all passed
  * over it. Only looking at the page found it.
  *
- * Three rules, all measured in a real browser at real widths:
+ * Four rules, all measured in a real browser at real widths:
  *
  *   collision  two in-flow siblings of a grid or flex container overlap
  *   overflow   an element runs outside its container's content box
+ *   cut        an opened panel of fixed height holds more than it shows
  *   document   the page scrolls horizontally
+ *
+ * Platforms, projects and stations open one at a time, so the page is measured
+ * once per open state, in both languages.
  *
  * Usage: node scripts/layout-check.mjs [--width 1440] [--route /] [--json]
  * Requires `npm run build` first, and a Chromium that Playwright can drive.
@@ -180,6 +184,10 @@ const AUDIT = () => {
 			cs.display !== 'none' &&
 			cs.position !== 'absolute' &&
 			cs.position !== 'fixed' &&
+			// A closed disclosure has no layout of its own; it is measured open.
+			el.closest('details:not([open]) > :not(summary)') === null &&
+			// A turned glyph reports the square around its corners, not its box.
+			cs.rotate === 'none' &&
 			// sr-only and other clipped-away helpers are not layout
 			!(r.width <= 1 && r.height <= 1)
 		);
@@ -329,6 +337,42 @@ const AUDIT = () => {
 		}
 	}
 
+	// ---- cut: a panel that cannot grow holds more than it shows
+	for (const el of document.querySelectorAll('details[open] > :not(summary)')) {
+		const cs = getComputedStyle(el);
+		if (cs.position !== 'absolute' || ignored(el)) continue;
+		const lost = el.scrollHeight - el.clientHeight;
+		if (lost > TOL) {
+			findings.push({
+				rule: 'cut',
+				where: section(el),
+				container: label(el.parentElement),
+				a: label(el),
+				b: '',
+				detail: `${Math.round(lost)}px run past the bottom`
+			});
+		}
+	}
+
+	// The same loss one level up: words below the edge of a disclosure that clips.
+	for (const box of document.querySelectorAll('details[open]')) {
+		if (getComputedStyle(box).overflowY !== 'hidden' || ignored(box)) continue;
+		const edge = rectOf(box).bottom;
+		for (const el of box.querySelectorAll('p, li, a')) {
+			const lost = rectOf(el).bottom - edge;
+			if (rectOf(el).height > 0 && lost > TOL) {
+				findings.push({
+					rule: 'cut',
+					where: section(el),
+					container: label(box),
+					a: label(el),
+					b: '',
+					detail: `${Math.round(lost)}px run past the bottom`
+				});
+			}
+		}
+	}
+
 	// ---- document: the page itself scrolls sideways
 	const doc = document.documentElement;
 	if (doc.scrollWidth - doc.clientWidth > TOL) {
@@ -346,19 +390,40 @@ const AUDIT = () => {
 };
 
 /*
-	Measure the settled page, not a page mid-entrance. Reveal elements sit at
-	opacity 0 with a 28px offset until an observer promotes them, and the hero
-	words carry an entrance transform, so the geometry before this runs is the
-	geometry of an animation frame rather than of the layout.
+	Measure the settled page, not a page mid-entrance. Bands and
+	panels carry an entrance, so the geometry before this runs is the geometry
+	of an animation frame rather than of the layout.
 */
-const SETTLE = () => {
-	document.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-visible'));
-	document.getAnimations().forEach((a) => {
-		const timing = a.effect?.getTiming?.();
-		if (timing && timing.iterations === Infinity) a.cancel();
-		else a.finish();
-	});
+const SETTLE = async () => {
+	// Finishing one transition can start the next (a panel that is shown, then
+	// grows), so this repeats until a frame passes with nothing left to finish.
+	for (let round = 0; round < 10; round++) {
+		const running = document.getAnimations().filter((a) => a.playState === 'running');
+		running.forEach((a) => {
+			const endless = a.effect?.getTiming?.().iterations === Infinity;
+			// Scroll-driven animations have no end to finish at; their rest state is the layout.
+			if (endless || !(a.timeline instanceof DocumentTimeline)) a.cancel();
+			else a.finish();
+		});
+		await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+		if (running.length === 0) break;
+	}
 	window.scrollTo(0, 0);
+};
+
+/* Opens the n-th disclosure of every group. False once no group has one left. */
+const OPEN = (n) => {
+	const groups = new Map();
+	document.querySelectorAll('details[name]').forEach((el) => {
+		groups.set(el.name, [...(groups.get(el.name) ?? []), el]);
+	});
+	let opened = false;
+	groups.forEach((group) => {
+		if (!group[n]) return;
+		group[n].open = true;
+		opened = true;
+	});
+	return opened;
 };
 
 async function main() {
@@ -386,8 +451,10 @@ async function main() {
 	const all = [];
 
 	try {
-		for (const width of widths) {
+		const jobs = widths.flatMap((width) => ['de', 'en'].map((lang) => ({ width, lang })));
+		const measure = async ({ width, lang }) => {
 			const context = await browser.newContext({
+				locale: lang === 'de' ? 'de-DE' : 'en-US',
 				viewport: { width, height: 900 },
 				deviceScaleFactor: 1,
 				reducedMotion: 'no-preference'
@@ -396,15 +463,28 @@ async function main() {
 
 			for (const route of pages) {
 				await page.goto(`http://localhost:${port}${route}`, { waitUntil: 'load' });
+				// getAnimations() does not list this pseudo-element, so it cannot be finished.
+				await page.addStyleTag({
+					content: 'details::details-content { transition: none !important; }'
+				});
 				// Real fonts change every measurement that involves text.
 				await page.evaluate(() => document.fonts.ready);
-				await page.evaluate(SETTLE);
-				const found = await page.evaluate(AUDIT);
-				for (const f of found) all.push({ ...f, width, route });
+				await page.waitForFunction((l) => document.documentElement.lang === l, lang);
+				for (let n = 0; (await page.evaluate(OPEN, n)) || n === 0; n++) {
+					await page.evaluate(SETTLE);
+					const found = await page.evaluate(AUDIT);
+					for (const f of found) all.push({ ...f, width, route });
+				}
 			}
 
 			await context.close();
-		}
+		};
+		// Four windows at a time: quick, and still gentle on a laptop.
+		await Promise.all(
+			Array.from({ length: 4 }, async () => {
+				for (let job = jobs.shift(); job; job = jobs.shift()) await measure(job);
+			})
+		);
 	} finally {
 		await browser.close();
 		server.close();
@@ -419,7 +499,7 @@ async function main() {
 	for (const f of all) {
 		const key = [f.rule, f.route, f.where, f.container, f.a, f.b].join('|');
 		if (!grouped.has(key)) grouped.set(key, { ...f, widths: [], details: new Set() });
-		grouped.get(key).widths.push(f.width);
+		if (!grouped.get(key).widths.includes(f.width)) grouped.get(key).widths.push(f.width);
 		grouped.get(key).details.add(f.detail);
 	}
 	const findings = [...grouped.values()].map((f) => ({
@@ -429,7 +509,7 @@ async function main() {
 		container: f.container,
 		a: f.a,
 		b: f.b,
-		widths: f.widths,
+		widths: f.widths.sort((a, b) => a - b),
 		detail: [...f.details].join(', ')
 	}));
 

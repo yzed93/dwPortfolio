@@ -1,150 +1,363 @@
 <script lang="ts">
 	import type { SiteContent } from '$lib/content';
+	import { bandStack, BAND_TEXT } from '$lib/bands';
 	import CvButton from './CvButton.svelte';
-	import ArchitecturePlate from './ArchitecturePlate.svelte';
-	import ArrowDown from 'phosphor-svelte/lib/ArrowDown';
+	import ArrowRight from 'phosphor-svelte/lib/ArrowRight';
 
 	let { content }: { content: SiteContent } = $props();
+
+	let platforms = $derived(content.platforms.items);
+	let users = $derived(platforms.map((platform) => platform.users));
 	let nameWords = $derived(content.hero.name.split(' '));
+
 	/*
-		The role used to sit above the name as an eyebrow. It now closes the hero
-		instead: the name gets the first viewport line to itself, and the role reads
-		where a reader looks for the caption anyway.
+		Two drawings of the same bands, one per orientation. Both keep the widths
+		in proportion; only the scale, the bend and the free space differ. CSS
+		shows one of them, so the choice needs no script.
 	*/
-	let proofLabel = $derived(`${content.hero.role} · München`);
+	let wide = $derived(
+		bandStack(users, { perUser: 260 / 15000, top: 404, bend: 800, gaps: [0, 0, 36, 36] })
+	);
+	let tall = $derived(
+		bandStack(users, { perUser: 130 / 15000, top: 398, bend: 262, gaps: [0, 0, 30, 30] })
+	);
+
+	/** "ca. 7.000" and "~7,000" carry their caveat in the list, not on the band. */
+	const bare = (value: string) => value.replace(/^(ca\.\s*|~)/, '');
 </script>
 
-<section id="top" class="hero-shell relative overflow-hidden px-4 pt-28 pb-16 sm:px-6 md:pt-36 md:pb-24">
-	<div class="mx-auto max-w-6xl">
-		<!--
-			Stretch, not bottom-align. Bottom-aligning the two columns pushed the
-			name down to meet the taller plate, which is exactly the wrong trade: the
-			name has to land first. The column now fills the plate's height itself
-			and pushes the buttons down, so the two columns still close on one line.
-		-->
-		<div class="grid items-stretch gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16">
-			<div class="flex flex-col">
-				<h1 class="hero-name font-[family-name:var(--font-display)] text-[clamp(4.6rem,11vw,9rem)] leading-[0.74] font-medium tracking-[-0.065em] text-ink">
-					{#each nameWords as word, i (word)}
-						<span class="hero-word" style="animation-delay: {i * 110}ms">{word}</span>
-					{/each}
-				</h1>
+<section id="top" class="hero" data-layout-check="ignore">
+	<svg class="bands is-wide" viewBox="0 0 1440 900" aria-hidden="true">
+		{#each wide as band, i (platforms[i].slug)}
+			<path
+				d={band.path}
+				stroke="var(--color-{platforms[i].band})"
+				stroke-width={band.width}
+				pathLength="1"
+				style="--i: {i}"
+			/>
+		{/each}
+	</svg>
+	<svg class="bands is-tall" viewBox="0 0 390 740" aria-hidden="true">
+		{#each tall as band, i (platforms[i].slug)}
+			<path
+				d={band.path}
+				stroke="var(--color-{platforms[i].band})"
+				stroke-width={band.width}
+				pathLength="1"
+				style="--i: {i}"
+			/>
+		{/each}
+	</svg>
 
-				<p class="hero-line hero-positioning mt-10 max-w-[36ch] text-xl leading-[1.42] text-ink md:text-2xl">
-					{content.hero.positioning}
-				</p>
+	<div class="intro">
+		<h1>
+			{#each nameWords as word (word)}<span>{word}</span>{' '}{/each}
+		</h1>
+		<p class="role">{content.hero.role}</p>
+		<p class="positioning">{content.hero.positioning}</p>
+	</div>
 
-				<div class="hero-line hero-actions mt-9 flex flex-wrap items-center gap-3 sm:flex-nowrap lg:mt-auto lg:pt-10">
-					<a href="#contact" class="hero-contact inline-flex min-h-12 items-center justify-center gap-2 bg-signal px-6 py-3 text-sm font-semibold text-on-signal transition-transform hover:-translate-y-0.5 active:scale-[0.98]">
-						{content.hero.ctaContact}
-						<span class="hero-contact-arrow" aria-hidden="true"><ArrowDown size={15} weight="bold" /></span>
-					</a>
-					<CvButton href={content.cv.href} label={content.hero.ctaCv} confirmLabel={content.cv.started} class="min-h-12 border border-ink/35 px-5 py-3 text-sm font-medium text-ink hover:border-accent-on-paper hover:text-accent-on-paper" />
-				</div>
-			</div>
+	<ul class="labels">
+		{#each platforms as platform, i (platform.slug)}
+			<li>
+				<a
+					href="/projekte/{platform.slug}"
+					class="label"
+					class:is-thin={platform.users < 2000}
+					data-band={platform.band}
+					style="--wide-y: {wide[i].top}; --wide-h: {wide[i].width}; --tall-y: {tall[i]
+						.top}; --tall-h: {tall[i].width}; --i: {i}; --on: {BAND_TEXT[platform.band]}"
+				>
+					<span class="figure value">{bare(platform.scaleValue)}</span>
+					<span class="what"
+						><span class:sr-only={i > 0}>{platform.scaleLabel},&nbsp;</span>{platform.shortName}<span
+							class="go"
+							aria-hidden="true"><ArrowRight weight="bold" /></span
+						></span
+					>
+				</a>
+			</li>
+		{/each}
+	</ul>
 
-			<div class="hero-plate">
-				<ArchitecturePlate />
-			</div>
-		</div>
-
-		<div class="hero-proof hero-line meta mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-ink/20 pt-4 text-ink-faint md:mt-20">
-			<span class="font-medium text-accent-on-paper uppercase">{proofLabel}</span>
-			<span>Citrix / Azure / PowerShell / Operations</span>
-		</div>
+	<div class="actions">
+		<a href="#contact" class="action">{content.hero.ctaContact}</a>
+		<CvButton
+			href={content.cv.href}
+			label={content.hero.ctaCv}
+			confirmLabel={content.cv.started}
+			class="action hero-cv"
+		/>
 	</div>
 </section>
 
 <style>
 	/*
-		The name is masked in rather than faded in: the serif arrives already at
-		full weight and colour, uncovered from the top, which reads as type being
-		set instead of an element animating. Descenders survive because the mask is
-		a gradient over the box, not an overflow clip.
+		Everything in the hero is measured in one unit, `--u`, the size of one
+		drawing unit on screen. Type, bands and gaps scale together, so a label
+		can never drift off its band. The unit follows whichever is tighter, the
+		width or the height of the window.
 	*/
-	/*
-		The name is wiped in rather than faded in: the serif arrives already at full
-		weight and colour, uncovered from the top, which reads as type being set
-		instead of an element animating.
+	.hero {
+		--u: max(0.92px, min(100vw / 390, (100svh - 52px) / 740));
+		position: relative;
+		height: calc(740 * var(--u));
+		overflow: hidden;
+		background: var(--color-sky);
+	}
 
-		clip-path and not a mask, because at a line height of 0.74 the serif spills
-		far outside its own box: caps above, descenders below. A mask can never
-		cover more than the border box, so it sheared the top off the D and the W.
-		clip-path takes negative insets, so the resting state reaches past the box
-		on every side and clips nothing at all, with no padding and therefore no
-		effect on the line spacing.
-	*/
-	.hero-word {
+	.bands {
+		position: absolute;
+		top: 0;
+		right: 0;
+		overflow: visible;
+	}
+	.bands.is-tall {
+		width: calc(390 * var(--u));
+		height: calc(740 * var(--u));
+	}
+	.bands.is-wide {
+		display: none;
+		width: calc(1440 * var(--u));
+		height: calc(900 * var(--u));
+	}
+	.bands path {
+		fill: none;
+		stroke-linejoin: miter;
+		animation: draw 1100ms calc(var(--i) * 90ms) cubic-bezier(0.5, 0, 0.1, 1) backwards;
+	}
+
+	.intro,
+	.labels,
+	.actions {
+		position: absolute;
+		left: 0;
+		padding-left: max(var(--gutter), env(safe-area-inset-left));
+	}
+
+	.intro {
+		top: calc(76 * var(--u));
+		width: 100%;
+		padding-right: var(--gutter);
+	}
+	h1 {
+		margin-left: -0.05em;
+		font-size: calc(70 * var(--u));
+		font-weight: 700;
+		line-height: 0.9;
+		letter-spacing: -0.045em;
+	}
+	h1 span {
 		display: block;
-		clip-path: inset(-40% -12% 100% -12%);
-		transform: translateY(0.16em);
-		animation: word-set 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	}
+	.role {
+		margin-top: calc(16 * var(--u));
+		font-size: calc(17 * var(--u));
+		font-weight: 700;
+		line-height: 1.25;
+	}
+	.positioning {
+		max-width: calc(255 * var(--u));
+		margin-top: calc(5 * var(--u));
+		font-size: calc(16 * var(--u));
+		font-weight: 500;
+		line-height: 1.3;
 	}
 
-	/*
-		Everything under the name follows the same entrance so the hero resolves as
-		one overture; the plate's own cycle only starts once this has settled.
-	*/
-	.hero-line {
-		opacity: 0;
-		transform: translateY(14px);
-		animation: line-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	.label {
+		position: absolute;
+		top: calc(var(--tall-y) * var(--u));
+		left: 0;
+		display: flex;
+		width: calc(100vw - 100 * var(--u));
+		height: calc(var(--tall-h) * var(--u));
+		flex-direction: column;
+		justify-content: center;
+		padding-left: var(--gutter);
+		color: var(--on);
+		white-space: nowrap;
 	}
-	.hero-positioning { animation-delay: 320ms; }
-	.hero-actions { animation-delay: 420ms; }
-	.hero-proof { animation-delay: 560ms; }
-
-	.hero-plate {
-		opacity: 0;
-		transform: translateY(20px);
-		animation: plate-in 0.9s 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+	.label .value {
+		font-size: calc(72 * var(--u));
+		line-height: 0.92;
+		letter-spacing: -0.05em;
 	}
-
-	.hero-contact-arrow {
+	.label .what {
 		display: inline-flex;
+		align-items: center;
+		font-size: calc(15 * var(--u));
+		font-weight: 600;
+		line-height: 1.3;
+	}
+	.label[data-band='green'] {
+		flex-direction: row;
+		gap: calc(12 * var(--u));
+		align-items: baseline;
+		justify-content: flex-start;
+		align-content: center;
+		padding-top: calc(8 * var(--u));
+	}
+	.label[data-band='green'] .value {
+		font-size: calc(46 * var(--u));
+		line-height: 1;
+	}
+	/* Too thin to write on, so the label stands on top of its band. */
+	.label.is-thin {
+		top: calc((var(--tall-y) - 30) * var(--u));
+		flex-direction: row;
+		gap: 0.5em;
+		align-items: center;
+		justify-content: flex-start;
+		height: calc((var(--tall-h) + 30) * var(--u));
+		padding-bottom: calc(var(--tall-h) * var(--u));
+		color: var(--color-night);
+	}
+	.label.is-thin .value {
+		font-size: calc(17 * var(--u));
+		letter-spacing: -0.02em;
+	}
+	.label:focus-visible {
+		outline-color: var(--on);
+		outline-offset: -5px;
+	}
+	.label.is-thin:focus-visible {
+		outline-color: var(--color-night);
+	}
+
+	.go {
+		display: inline-flex;
+		margin-left: 0.45em;
 		transition: transform 200ms var(--ease-out-strong);
 	}
-	.hero-contact:hover .hero-contact-arrow,
-	.hero-contact:focus-visible .hero-contact-arrow {
-		transform: translateY(3px);
+	.label:focus-visible .go {
+		transform: translateX(0.35em);
 	}
-
-	@keyframes word-set {
-		to {
-			clip-path: inset(-40% -12% -40% -12%);
-			transform: translateY(0);
+	@media (hover: hover) and (pointer: fine) {
+		.label:hover .go {
+			transform: translateX(0.35em);
 		}
 	}
-	@keyframes line-in {
-		to { opacity: 1; transform: translateY(0); }
+
+	.actions {
+		bottom: calc(22 * var(--u));
+		display: flex;
+		gap: 0.5rem;
+		width: 100%;
+		padding-right: var(--gutter);
+		--action: var(--color-white);
+		--on-action: var(--color-night);
 	}
-	@keyframes plate-in {
-		to { opacity: 1; transform: translateY(0); }
+	.actions > :global(a) {
+		flex: 1 1 auto;
+		padding-inline: 0.25rem;
+		font-size: 0.9375rem;
+		white-space: nowrap;
+	}
+	.actions > :global(.hero-cv) {
+		--action: var(--color-night);
+		--on-action: var(--color-white);
 	}
 
-	@media (max-width: 639px) {
-		.hero-name { font-size: clamp(4.25rem, 24vw, 7rem); }
-		.hero-plate { margin-right: 0.75rem; }
-		/*
-			Stacked buttons at two different widths read as an accident. Below the
-			row breakpoint they share one edge and become a deliberate pair.
-		*/
-		/* Links only: the CV button also emits an sr-only status span. */
-		.hero-actions > :global(a) {
-			flex: 1 1 100%;
+	@media (min-width: 600px) {
+		.actions > :global(a) {
+			flex: 0 0 auto;
+			padding-inline: 1.25rem;
+			font-size: 1rem;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.hero {
+			--u: max(0.68px, min(100vw / 1440, (100svh - 52px) / 924));
+			height: calc(924 * var(--u));
+		}
+		.bands.is-tall {
+			display: none;
+		}
+		.bands.is-wide {
+			display: block;
+		}
+		.intro {
+			top: calc(92 * var(--u));
+			width: auto;
+		}
+		h1 {
+			font-size: calc(122 * var(--u));
+		}
+		.role {
+			margin-top: calc(18 * var(--u));
+			font-size: calc(23 * var(--u));
+		}
+		.positioning {
+			max-width: none;
+			margin-top: calc(3 * var(--u));
+			font-size: calc(22 * var(--u));
+		}
+		.label {
+			top: calc(var(--wide-y) * var(--u));
+			width: calc(100vw - 640 * var(--u));
+			height: calc(var(--wide-h) * var(--u));
+		}
+		.label .value {
+			margin-left: -0.04em;
+			font-size: calc(186 * var(--u));
+			line-height: 0.95;
+		}
+		.label .what {
+			font-size: calc(24 * var(--u));
+		}
+		.label[data-band='green'] {
+			gap: calc(24 * var(--u));
+			padding-top: 0;
+		}
+		.label[data-band='green'] .value {
+			font-size: calc(100 * var(--u));
+			line-height: calc(121 * var(--u));
+		}
+		.label.is-thin {
+			top: calc((var(--wide-y) - 36) * var(--u));
+			height: calc((var(--wide-h) + 36) * var(--u));
+			padding-bottom: calc(var(--wide-h) * var(--u));
+		}
+		.label.is-thin .value {
+			margin-left: 0;
+			font-size: calc(24 * var(--u));
+		}
+		.actions {
+			right: 0;
+			bottom: calc(18 * var(--u));
+			left: auto;
+			width: auto;
+			flex-direction: column;
+			gap: 0.375rem;
+			padding-left: 0;
+		}
+		/* Sized with the drawing, so the pair always fits under the last band. */
+		.actions > :global(a) {
+			min-height: clamp(2.75rem, 50 * var(--u), 3.25rem);
+			padding: 0 calc(18 * var(--u));
+			font-size: clamp(0.875rem, 17 * var(--u), 1.0625rem);
+		}
+	}
+
+	@keyframes draw {
+		from {
+			stroke-dasharray: 1;
+			stroke-dashoffset: 1;
+		}
+		to {
+			stroke-dasharray: 1;
+			stroke-dashoffset: 0;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.hero-word {
+		.bands path {
 			animation: none;
-			clip-path: none;
-			transform: none;
 		}
-		.hero-line,
-		.hero-plate { animation: none; opacity: 1; transform: none; }
-		.hero-contact-arrow { transition: none; }
-		.hero-contact:hover .hero-contact-arrow,
-		.hero-contact:focus-visible .hero-contact-arrow { transform: none; }
+		.go {
+			transition: none;
+		}
 	}
 </style>
