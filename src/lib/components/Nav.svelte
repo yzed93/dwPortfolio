@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { langState } from '$lib/state/lang.svelte';
-	import { contentFor } from '$lib/content';
+	import { contentFor, platformFor } from '$lib/content';
+	import { BAND_TEXT } from '$lib/bands';
 	import List from 'phosphor-svelte/lib/List';
 	import X from 'phosphor-svelte/lib/X';
 
@@ -52,7 +53,7 @@
 		markVisible = true;
 	}
 
-	const SECTION_IDS = ['platforms', 'approach', 'career', 'project', 'contact'];
+	const SECTION_IDS = ['platforms', 'projects', 'approach', 'career', 'contact'];
 
 	// The overview owns the anchors. From a case study page the same labels have
 	// to travel back to `/` first, otherwise they resolve against the sub-path
@@ -60,10 +61,13 @@
 	let isOverview = $derived(page.url.pathname === '/' || page.url.pathname === '/light');
 	let prefix = $derived(isOverview ? '' : '/');
 
+	/* A case study opens on its band, so the name takes that band's text colour. */
+	let band = $derived(platformFor('de', page.params.slug ?? '')?.band);
+
 	/*
 		The band the observer watches sits between 80px and 30% of the viewport,
 		and the last section never reaches it: at maximum scroll contact starts at
-		385px while the band ends at 270, so `project` held the marker and the
+		385px while the band ends at 270, so the section before it held the marker and the
 		final nav item was unreachable by scrolling at all. When the document has
 		no more to give, the reader is looking at its last section, whatever the
 		band says.
@@ -78,9 +82,9 @@
 
 	let links = $derived([
 		{ id: 'platforms', label: content.nav.platforms },
+		{ id: 'projects', label: content.nav.projects },
 		{ id: 'approach', label: content.nav.approach },
 		{ id: 'career', label: content.nav.career },
-		{ id: 'project', label: content.nav.project },
 		{ id: 'contact', label: content.nav.contact }
 	]);
 
@@ -191,9 +195,9 @@
 <span bind:this={scrollSentinel} class="scroll-sentinel" aria-hidden="true"></span>
 
 <header
-	class="site-header fixed inset-x-0 top-0 z-50 border-b {hasScrolled || menuOpen
-		? 'is-scrolled'
-		: ''}"
+	class="site-header"
+	class:is-scrolled={hasScrolled || menuOpen}
+	style:--on-band={band && BAND_TEXT[band]}
 >
 	<!--
 		Full bleed and not inside the max-width panel: this measures the document,
@@ -201,21 +205,22 @@
 	-->
 	<span class="scroll-progress" aria-hidden="true"></span>
 
-	<div class="site-nav-panel mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+	<div class="wrap bar">
 		<a
 			href={isOverview ? '#top' : '/'}
 			aria-label={langState.current === 'de'
 				? 'Dennis Wiredu - zurück zum Anfang'
 				: 'Dennis Wiredu - back to top'}
-			class="group flex min-h-11 items-center font-[family-name:var(--font-display)] text-xl font-semibold tracking-[-0.035em] text-ink"
+			class="wordmark"
 		>
-			<span>Dennis <span class="wordmark-accent text-accent-on-paper">Wiredu</span></span>
+			Dennis Wiredu
 		</a>
 
+		<div class="box">
 		<nav
 			bind:this={navEl}
 			aria-label={langState.current === 'de' ? 'Hauptnavigation' : 'Main navigation'}
-			class="nav-links relative hidden items-center gap-1 lg:flex"
+			class="nav-links"
 		>
 			{#each links as link (link.id)}
 				{@const isActive = isOverview && link.id === activeId}
@@ -223,9 +228,7 @@
 					href="{prefix}#{link.id}"
 					data-nav-id={link.id}
 					aria-current={isActive ? 'true' : undefined}
-					class="relative px-3 py-2 text-sm transition-colors {isActive
-						? 'font-medium text-ink'
-						: 'text-ink-soft hover:text-ink'}"
+					class="nav-link"
 				>
 					{link.label}
 				</a>
@@ -240,11 +243,11 @@
 			></span>
 		</nav>
 
-		<div class="flex items-center gap-1 border-l border-ink/15 pl-2 sm:pl-3">
+		<div class="tools">
 			<button
 				type="button"
 				onclick={() => langState.toggle()}
-				class="meta flex h-11 min-w-11 items-center justify-center px-2 font-medium text-ink transition-colors hover:text-accent-on-paper active:scale-[0.98]"
+				class="tool"
 				aria-label={langState.current === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln'}
 			>
 				{langState.current === 'de' ? 'EN' : 'DE'}
@@ -263,7 +266,7 @@
 					: menuOpen
 						? 'Close menu'
 						: 'Open menu'}
-				class="flex h-11 w-11 items-center justify-center text-ink transition-colors hover:text-accent-on-paper active:scale-[0.98] lg:hidden"
+				class="tool menu-tool"
 			>
 				{#if menuOpen}
 					<X size={20} weight="bold" />
@@ -271,6 +274,7 @@
 					<List size={20} weight="bold" />
 				{/if}
 			</button>
+		</div>
 		</div>
 	</div>
 
@@ -284,16 +288,15 @@
 		aria-label={langState.current === 'de' ? 'Mobile Navigation' : 'Mobile navigation'}
 		aria-hidden={!menuOpen}
 		inert={!menuOpen}
-		class="mobile-menu-panel site-nav-panel mx-auto max-w-6xl border-t border-b border-ink/12 bg-paper px-4 py-2 sm:px-6 lg:hidden {menuOpen
-			? 'is-open'
-			: ''}"
+		class="mobile-menu-panel"
+		class:is-open={menuOpen}
 	>
 		{#each links as link (link.id)}
 			<a
 				href="{prefix}#{link.id}"
 				onclick={() => closeMenu()}
 				aria-current={isOverview && link.id === activeId ? 'true' : undefined}
-				class="block border-b border-ink/10 py-4 font-[family-name:var(--font-display)] text-lg font-semibold text-ink transition-colors last:border-b-0 hover:text-accent-on-paper aria-[current=true]:text-accent-on-paper"
+				class="menu-link"
 			>
 				{link.label}
 			</a>
@@ -310,35 +313,90 @@
 		height: 13px;
 		pointer-events: none;
 	}
+	/*
+		At the top the bands run behind the header, so only the links get a white
+		box. Once the page moves the whole bar turns white and carries on flat.
+	*/
 	.site-header {
-		border-bottom-color: transparent;
-		background: transparent;
-		-webkit-backdrop-filter: none;
-		backdrop-filter: none;
-		transition:
-			background-color 240ms ease,
-			border-color 240ms ease,
-			backdrop-filter 240ms ease;
+		position: fixed;
+		z-index: 50;
+		inset: 0 0 auto;
+		color: var(--color-night);
+		transition: background-color 180ms ease;
 	}
 	.site-header.is-scrolled {
-		border-bottom-color: color-mix(in srgb, var(--color-ink) 15%, transparent);
-		background: color-mix(in srgb, var(--color-paper) 52%, transparent);
-		-webkit-backdrop-filter: blur(16px) saturate(1.2);
-		backdrop-filter: blur(16px) saturate(1.2);
+		background: var(--color-white);
 	}
-	.wordmark-accent {
-		color: var(--color-accent-on-paper);
-		font-style: italic;
-		transition: color 180ms ease;
+	.is-scrolled .wordmark {
+		color: var(--color-night);
 	}
-	/*
-		Colour only. This used to drop the italic on hover as well, and the roman
-		and italic of this face do not share an advance width, so the wordmark
-		reflowed under the cursor every time it was pointed at. A logo that moves
-		when you approach it is a bug wearing the costume of a detail.
-	*/
-	.group:hover .wordmark-accent {
-		color: var(--color-ink);
+	.bar {
+		display: flex;
+		height: 4rem;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.wordmark {
+		display: flex;
+		min-height: 2.75rem;
+		align-items: center;
+		color: var(--on-band, var(--color-night));
+		font-size: 1.3125rem;
+		font-weight: 700;
+		letter-spacing: -0.025em;
+	}
+	.box {
+		display: flex;
+		align-items: center;
+		background: var(--color-white);
+	}
+	.nav-links {
+		position: relative;
+		display: none;
+		align-items: center;
+		padding-left: 0.5rem;
+	}
+	.nav-link {
+		display: flex;
+		min-height: 2.75rem;
+		align-items: center;
+		padding-inline: 0.75rem;
+		font-size: 1rem;
+		font-weight: 600;
+	}
+	.tools {
+		display: flex;
+	}
+	.tool {
+		display: flex;
+		min-width: 2.75rem;
+		height: 2.75rem;
+		align-items: center;
+		justify-content: center;
+		font-size: 1rem;
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			background-color 160ms ease,
+			color 160ms ease;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.nav-link:hover {
+			color: var(--color-blue);
+		}
+		.tool:hover {
+			background: var(--color-night);
+			color: var(--color-white);
+		}
+	}
+	@media (min-width: 1024px) {
+		.nav-links {
+			display: flex;
+		}
+		.menu-tool,
+		.mobile-menu-panel {
+			display: none;
+		}
 	}
 
 	/*
@@ -348,11 +406,11 @@
 	*/
 	.nav-mark {
 		position: absolute;
-		bottom: 4px;
+		bottom: 3px;
 		left: 0;
 		width: 1px;
-		height: 2px;
-		background: var(--color-accent-on-paper);
+		height: 4px;
+		background: var(--color-orange);
 		opacity: 0;
 		transform: translate3d(var(--mark-x), 0, 0) scaleX(var(--mark-w));
 		transform-origin: left center;
@@ -376,11 +434,11 @@
 	*/
 	.scroll-progress {
 		position: absolute;
-		bottom: -1px;
+		bottom: 0;
 		left: 0;
 		width: 100%;
-		height: 1px;
-		background: var(--color-accent-on-paper);
+		height: 4px;
+		background: var(--color-blue);
 		transform: scaleX(0);
 		transform-origin: left center;
 	}
@@ -405,6 +463,8 @@
 		top: 100%;
 		right: 0;
 		left: 0;
+		padding: 0.25rem var(--gutter) 1rem;
+		background: var(--color-white);
 		opacity: 0;
 		visibility: hidden;
 		pointer-events: none;
@@ -420,6 +480,17 @@
 		pointer-events: auto;
 		transform: translateY(0);
 		transition-delay: 0s;
+	}
+	.menu-link {
+		display: flex;
+		min-height: 3.5rem;
+		align-items: center;
+		font-size: 1.75rem;
+		font-weight: 700;
+		letter-spacing: -0.025em;
+	}
+	.menu-link[aria-current='true'] {
+		color: var(--color-blue);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.site-header {
@@ -443,6 +514,16 @@
 		.mobile-menu-panel.is-open {
 			transform: none;
 			transition-property: opacity, visibility;
+		}
+	}
+
+	/* Without a script nothing reports the scroll, so the bar is solid throughout. */
+	@media (scripting: none) {
+		.site-header {
+			background: var(--color-white);
+		}
+		.wordmark {
+			color: var(--color-night);
 		}
 	}
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { langState } from '$lib/state/lang.svelte';
 	import { contentFor, platformFor } from '$lib/content';
-	import { reveal } from '$lib/actions/reveal';
+	import { BAND_TEXT } from '$lib/bands';
 	import ArrowLeft from 'phosphor-svelte/lib/ArrowLeft';
 	import ArrowRight from 'phosphor-svelte/lib/ArrowRight';
 
@@ -13,7 +13,6 @@
 	let platform = $derived(platformFor(langState.current, data.slug) ?? content.platforms.items[0]);
 	let labels = $derived(content.caseStudy);
 
-	let siblings = $derived(content.platforms.items.filter((item) => item.slug !== platform.slug));
 	let next = $derived(
 		content.platforms.items[
 			(content.platforms.items.findIndex((item) => item.slug === platform.slug) + 1) %
@@ -42,119 +41,254 @@
 	<meta name="twitter:description" content={platform.summary} />
 </svelte:head>
 
-<article class="mx-auto max-w-6xl px-4 pt-28 pb-16 sm:px-6 md:pt-32 md:pb-24">
-	<a
-		href="/#platforms"
-		class="meta inline-flex min-h-11 items-center gap-2 text-ink-soft transition-colors hover:text-accent-on-paper"
-	>
-		<ArrowLeft size={14} weight="bold" />
-		{labels.back}
-	</a>
-
-	<header class="mt-8 border-b border-ink/15 pb-10">
-		<h1
-			class="font-[family-name:var(--font-display)] text-[clamp(2.25rem,4.6vw,3.5rem)] leading-[1.02] font-bold tracking-[-0.035em] text-ink"
+<article style="--band: var(--color-{platform.band}); --on: {BAND_TEXT[platform.band]}">
+	<header class="head">
+		<!--
+			The platform's own band, drawn once more: in from the left, then up and
+			out. Everything a reader checks before reading on stands inside it.
+		-->
+		<svg class="turn" viewBox="0 0 400 400" aria-hidden="true"
+			><path d="M0 0H400V0L0 400Z" /></svg
 		>
-			{platform.name}
-		</h1>
-
-		<!-- The three facts a reader checks before deciding to read on. -->
-		<dl class="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-3">
-			<div>
-				<dt class="meta text-ink-faint">{labels.scale}</dt>
-				<dd class="figure mt-1.5 text-2xl text-accent-on-paper">
-					{platform.scaleValue}
-					<span class="text-sm text-ink-soft">{platform.scaleLabel}</span>
-				</dd>
-			</div>
-			<div>
-				<dt class="meta text-ink-faint">{labels.period}</dt>
-				<dd class="figure mt-1.5 text-lg text-ink">{platform.period}</dd>
-			</div>
-			<div>
-				<dt class="meta text-ink-faint">{labels.sector}</dt>
-				<dd class="mt-1.5 text-lg text-ink">{platform.sector}</dd>
-			</div>
-		</dl>
+		<div class="wrap">
+			<a href="/#platforms" class="back"><ArrowLeft size={18} weight="bold" />{labels.back}</a>
+			<p class="scale">
+				<span class="figure">{platform.scaleValue}</span>
+				<span class="unit">{platform.scaleLabel}</span>
+			</p>
+			<h1>{platform.name}</h1>
+			<dl>
+				<div>
+					<dt>{labels.period}</dt>
+					<dd>{platform.period}</dd>
+				</div>
+				<div>
+					<dt>{labels.sector}</dt>
+					<dd>{platform.sector}</dd>
+				</div>
+			</dl>
+		</div>
 	</header>
 
-	<div class="mt-12 grid gap-12 lg:grid-cols-[1fr_0.5fr] lg:gap-16">
-		<div class="space-y-10">
-			<section use:reveal>
-				<h2 class="section-head-quiet text-ink">{labels.context}</h2>
-				<p class="mt-4 max-w-[64ch] text-lg leading-relaxed text-ink-soft">{platform.context}</p>
+	<div class="wrap content">
+		<div class="story">
+			<section>
+				<h2 class="section-head-quiet">{labels.context}</h2>
+				<p>{platform.context}</p>
 			</section>
-
-			<section use:reveal>
-				<h2 class="section-head-quiet text-ink">{labels.task}</h2>
-				<p class="mt-4 max-w-[64ch] text-lg leading-relaxed text-ink-soft">{platform.task}</p>
+			<section>
+				<h2 class="section-head-quiet">{labels.task}</h2>
+				<p>{platform.task}</p>
 			</section>
-
-			<section use:reveal>
-				<h2 class="section-head-quiet text-ink">{labels.work}</h2>
-				<ul class="mt-4 space-y-3">
+			<section>
+				<h2 class="section-head-quiet">{labels.work}</h2>
+				<ul>
 					{#each platform.work as item (item)}
-						<li class="rule-item max-w-[64ch] leading-relaxed text-ink-soft">{item}</li>
+						<li class="rule-item">{item}</li>
 					{/each}
 				</ul>
 			</section>
-
-			<section use:reveal class="border-l-2 border-accent-on-paper pl-6">
-				<h2 class="section-head-quiet text-ink">{labels.outcome}</h2>
-				<p class="mt-4 max-w-[64ch] text-lg leading-relaxed text-ink">{platform.outcome}</p>
+			<section class="outcome">
+				<h2 class="section-head-quiet">{labels.outcome}</h2>
+				<p>{platform.outcome}</p>
 			</section>
 		</div>
 
-		<aside class="lg:sticky lg:top-28 lg:self-start">
-			<h2 class="meta text-ink-faint">{labels.stack}</h2>
-			<ul class="mt-4 border-t border-ink/15">
+		<aside>
+			<h2 class="section-head-quiet">{labels.stack}</h2>
+			<ul>
 				{#each platform.stack as tech (tech)}
-					<li class="border-b border-ink/12 py-3 text-sm text-ink-soft">{tech}</li>
+					<li>{tech}</li>
 				{/each}
 			</ul>
 		</aside>
 	</div>
 
 	<!-- Somewhere to go next, so the page is not a dead end. -->
-	<nav class="mt-16 border-t border-ink/15 pt-8" aria-label={content.platforms.title}>
+	<nav aria-label={content.platforms.title}>
 		<a
 			href="/projekte/{next.slug}"
-			class="next-platform group flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 py-4 transition-colors"
+			class="next"
+			style="--band: var(--color-{next.band}); --on: {BAND_TEXT[next.band]}"
 		>
-			<span>
-				<span class="meta block text-ink-faint">{content.platforms.title}</span>
-				<span
-					class="mt-1 block font-[family-name:var(--font-display)] text-xl font-semibold text-ink"
-				>
-					{next.name}
-				</span>
-			</span>
-			<span class="flex items-baseline gap-3">
-				<span class="figure text-accent-on-paper">{next.scaleValue}</span>
-				<span class="next-arrow text-accent-on-paper transition-transform" aria-hidden="true">
-					<ArrowRight size={20} weight="bold" />
-				</span>
+			<span class="wrap">
+				<span class="figure">{next.scaleValue}</span>
+				<span class="next-name">{next.name}</span>
+				<span class="next-arrow" aria-hidden="true"><ArrowRight size={32} weight="bold" /></span>
 			</span>
 		</a>
-		<p class="meta mt-2 text-ink-faint">
-			{siblings.length + 1}
-			{content.platforms.title}
-		</p>
 	</nav>
 </article>
 
 <style>
-	.next-platform:hover .next-arrow,
-	.next-platform:focus-visible .next-arrow {
-		transform: translateX(4px);
+	.head {
+		position: relative;
+		overflow: hidden;
+		padding-block: clamp(6rem, 9vw, 8rem) clamp(2.5rem, 4vw, 3.5rem);
+		background: var(--color-sky);
+		color: var(--on);
+		--focus: var(--on);
+	}
+	.head::before {
+		position: absolute;
+		inset: 0 30vw 0 0;
+		content: '';
+		background: var(--band);
+	}
+	/* The band ends in a 45 degree cut that the square drawing keeps exact. */
+	.turn {
+		position: absolute;
+		top: 0;
+		left: calc(70vw - 1px);
+		height: 100%;
+		aspect-ratio: 1;
+	}
+	.turn path {
+		fill: var(--band);
+	}
+	.head .wrap {
+		position: relative;
+	}
+	.back {
+		display: inline-flex;
+		min-height: 2.75rem;
+		gap: 0.6rem;
+		align-items: center;
+		font-weight: 700;
+	}
+	.back:hover {
+		text-decoration: underline;
+		text-decoration-thickness: 3px;
+		text-underline-offset: 0.3em;
+	}
+	.scale {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1rem;
+		align-items: baseline;
+		margin-top: 1rem;
+	}
+	.scale .figure {
+		margin-left: -0.03em;
+		font-size: clamp(4rem, 13vw, 12rem);
+		line-height: 0.95;
+		letter-spacing: -0.05em;
+	}
+	.unit {
+		font-size: clamp(1.25rem, 2vw, 1.75rem);
+		font-weight: 600;
+	}
+	h1 {
+		max-width: 20ch;
+		margin-top: 1rem;
+		font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+		font-weight: 700;
+		line-height: 1.05;
+		letter-spacing: -0.03em;
+	}
+	dl {
+		display: grid;
+		gap: 1rem 3rem;
+		margin-top: 1.75rem;
+		font-size: 1.0625rem;
+	}
+	dt {
+		font-weight: 500;
+	}
+	dd {
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 
+	.content {
+		display: grid;
+		gap: 3rem;
+		padding-block: var(--section);
+		font-size: 1.125rem;
+		line-height: 1.55;
+	}
+	.story {
+		display: grid;
+		gap: 2.75rem;
+	}
+	.story p,
+	.story ul {
+		max-width: 64ch;
+		margin-top: 0.75rem;
+	}
+	.story ul {
+		display: grid;
+		gap: 0.65rem;
+	}
+	.outcome {
+		padding: clamp(1.5rem, 3vw, 2.5rem);
+		background: var(--band);
+		color: var(--on);
+		font-weight: 600;
+	}
+	aside ul {
+		margin-top: 0.75rem;
+		font-weight: 500;
+		line-height: 1.8;
+	}
+
+	.next {
+		display: block;
+		background: var(--band);
+		color: var(--on);
+		--focus: var(--on);
+	}
+	.next:focus-visible {
+		outline-offset: -6px;
+	}
+	.next .wrap {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.25rem 1.5rem;
+		align-items: center;
+		padding-block: 2rem;
+	}
+	.next .figure {
+		font-size: clamp(2.5rem, 5vw, 4.5rem);
+		line-height: 1;
+	}
+	.next-name {
+		font-size: 1.25rem;
+		font-weight: 700;
+	}
+	.next-arrow {
+		grid-row: 1 / 3;
+		grid-column: 2;
+		transition: transform 220ms var(--ease-out-strong);
+	}
+	.next:hover .next-arrow,
+	.next:focus-visible .next-arrow {
+		transform: translateX(8px);
+	}
+
+	@media (min-width: 700px) {
+		dl {
+			display: flex;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.content {
+			grid-template-columns: minmax(0, 1fr) 20rem;
+			gap: 5rem;
+		}
+		aside {
+			position: sticky;
+			top: 6rem;
+			align-self: start;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.next-arrow {
 			transition: none;
 		}
-		.next-platform:hover .next-arrow,
-		.next-platform:focus-visible .next-arrow {
+		.next:hover .next-arrow,
+		.next:focus-visible .next-arrow {
 			transform: none;
 		}
 	}

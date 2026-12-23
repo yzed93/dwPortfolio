@@ -1,87 +1,137 @@
 <script lang="ts">
 	import type { SiteContent } from '$lib/content';
-	import { reveal } from '$lib/actions/reveal';
 
 	let { content }: { content: SiteContent } = $props();
+
+	/*
+		Own signs, drawn on a 160 unit square with one stroke width and only
+		0, 45 and 90 degree lines: a loop that feeds itself, a roof that stands
+		before anyone moves in, two lines that become one and carry on.
+	*/
+	const SIGNS = [
+		[
+			'M46 62V46l16-16h36l32 32',
+			'M114 98v16l-16 16H62L30 98',
+			'M104 62h26V36',
+			'M56 98H30v26'
+		],
+		['M28 126h104', 'M44 126V80l36-36 36 36v46', 'M80 126V96'],
+		['M20 48h34l32 32h40', 'M20 112h34l32-32', 'M106 52l28 28-28 28']
+	];
 </script>
 
-<!--
-	This replaces the old skill matrix. The product names are still here, because
-	recruiters and applicant tracking scan for them, but each one hangs off a
-	working principle instead of sitting in a decontextualised list.
--->
-<section id="approach" class="relative px-4 py-4 sm:px-6">
-	<div class="mx-auto max-w-6xl bg-paper-raised px-6 py-16 sm:px-10 md:py-20">
-		<h2 use:reveal class="section-head-quiet text-ink">
-			{content.approach.title}
-		</h2>
-		<p class="mt-3 max-w-[52ch] leading-relaxed text-ink-soft">{content.approach.intro}</p>
+<section id="approach" class="approach">
+	<div class="wrap">
+		<h2 class="section-head">{content.approach.title}</h2>
+		<p class="intro">{content.approach.intro}</p>
 
-		<!--
-			Stacked full width rather than three equal columns. Two reasons, and
-			the second is the one that matters: three identical cards in a row is
-			the most worn layout on the web, and it also misreads the content.
-			These are not three parallel options, they are the order a platform
-			passes through: automate it, design how it will be run, hand it over.
-			A vertical sequence says that; a row of cards says "pick one".
-		-->
-		<!--
-			Two tracks for two children. The row used to carry a leading number in a
-			5rem column; when the numbering went the track stayed behind, so the
-			heading was squeezed into 80px, broke one word per line and collided
-			with the body text beside it.
-		-->
-		<div class="mt-10 border-t border-ink/15">
+		<ol class="steps">
 			{#each content.approach.items as item, i (item.title)}
-				<div use:reveal={i * 80} class="approach-row grid border-b border-ink/15 py-8 md:grid-cols-[0.8fr_1.2fr] md:gap-8 md:py-10">
-					<h3 class="approach-title mt-3 max-w-[20ch] font-[family-name:var(--font-display)] text-2xl leading-[1.08] font-medium text-ink md:mt-0 md:text-3xl">
-						{item.title}
-					</h3>
-					<div class="mt-4 md:mt-0">
-						<p class="max-w-[58ch] leading-relaxed text-ink-soft">{item.body}</p>
-
-					<ul class="mt-6 flex flex-wrap gap-x-2 gap-y-1.5">
-						{#each item.tools as tool (tool)}
-							<li class="approach-tool meta border border-ink/18 px-2 py-1 text-ink-soft">
-								{tool}
-							</li>
-						{/each}
-					</ul>
+				<li style="--i: {i}">
+					<svg class="sign" viewBox="0 0 160 160" aria-hidden="true">
+						<rect width="160" height="160" />
+						{#each SIGNS[i] as d (d)}<path {d} />{/each}
+					</svg>
+					<div class="text">
+						<h3 class="section-head-quiet">{item.title}</h3>
+						<p class="body">{item.body}</p>
+						<p class="tools">{item.tools.join(', ')}</p>
 					</div>
-				</div>
+				</li>
 			{/each}
-		</div>
+		</ol>
 	</div>
 </section>
 
 <style>
-	.approach-title,
-	.approach-tool {
-		transition:
-			transform 220ms var(--ease-out-strong),
-			border-color 220ms ease,
-			color 220ms ease;
+	.approach {
+		overflow: hidden;
+		padding-block: var(--section);
+		background: var(--color-sky);
+	}
+	.intro {
+		margin-top: 1rem;
+		font-size: 1.25rem;
+	}
+	.steps {
+		display: grid;
+		gap: 2.75rem;
+		margin-top: clamp(2.5rem, 5vw, 4.5rem);
+	}
+	li {
+		position: relative;
+		display: grid;
+		gap: 1.25rem;
+	}
+	.sign {
+		position: relative;
+		z-index: 1;
+		display: block;
+		width: 7.5rem;
+		height: 7.5rem;
+	}
+	.sign rect {
+		fill: var(--color-night);
+	}
+	.sign path {
+		fill: none;
+		stroke: var(--color-white);
+		stroke-width: 15;
+		stroke-linejoin: miter;
+	}
+	.body {
+		max-width: 60ch;
+		margin-top: 0.6rem;
+		font-size: 1.0625rem;
+		line-height: 1.5;
+	}
+	.tools {
+		max-width: 64ch;
+		margin-top: 0.75rem;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.45;
 	}
 
-	@media (hover: hover) and (pointer: fine) {
-		.approach-row:hover .approach-title {
-			transform: translateX(3px);
-			color: var(--color-accent-on-paper);
+	@media (min-width: 700px) {
+		li {
+			grid-template-columns: 9.5rem minmax(0, 1fr);
+			gap: 2.25rem;
 		}
-
-		.approach-row:hover .approach-tool {
-			border-color: color-mix(in srgb, var(--color-accent-on-paper) 45%, transparent);
+		.sign {
+			width: 9.5rem;
+			height: 9.5rem;
 		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.approach-title,
-		.approach-tool {
-			transition-property: border-color, color;
+	/*
+		With room to spare the signs step down at exactly 45 degrees: every row is
+		as tall as the next one is pushed to the right, and one band runs through
+		all of them and out of the section.
+	*/
+	@media (min-width: 1280px) {
+		.steps {
+			--step: 14rem;
+			grid-auto-rows: var(--step);
+			gap: 0;
+			margin-bottom: -2rem;
 		}
-
-		.approach-row:hover .approach-title {
-			transform: none;
+		li {
+			margin-left: calc(var(--step) * var(--i));
+		}
+		li::before {
+			position: absolute;
+			top: 4.75rem;
+			left: 4.75rem;
+			width: calc(var(--step) * 1.41421356);
+			height: 1.5rem;
+			content: '';
+			background: var(--color-orange);
+			transform: translateY(-50%) rotate(45deg);
+			transform-origin: left center;
+		}
+		li:last-child::before {
+			width: 80rem;
 		}
 	}
 </style>

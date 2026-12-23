@@ -68,22 +68,8 @@
 		gap: 0.5rem;
 		align-items: center;
 		justify-content: center;
-		transition:
-			transform 160ms var(--ease-out-strong),
-			border-color 200ms var(--ease-out-strong),
-			color 200ms var(--ease-out-strong);
 	}
 
-	/* Instant physical feedback: the control confirms it heard the press
-	   before the browser has done anything at all. */
-	.cv-button:active {
-		transform: scale(0.97);
-	}
-
-	.cv-button[data-confirmed='true'] {
-		border-color: var(--color-accent-on-paper);
-		color: var(--color-accent-on-paper);
-	}
 
 	.cv-icon,
 	.cv-label {
@@ -121,13 +107,9 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.cv-button,
 		.cv-icon-face,
 		.cv-label-face {
-			transition-property: opacity, border-color, color;
-		}
-		.cv-button:active {
-			transform: none;
+			transition-property: opacity;
 		}
 		/* Reduced motion means gentler, not silent: the swap still happens, it
 		   just stops moving and blurring. */

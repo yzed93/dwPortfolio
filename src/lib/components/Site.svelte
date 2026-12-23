@@ -4,9 +4,9 @@
 	import { contentFor } from '$lib/content';
 	import Hero from '$lib/components/Hero.svelte';
 	import Platforms from '$lib/components/Platforms.svelte';
+	import Projects from '$lib/components/Projects.svelte';
 	import Approach from '$lib/components/Approach.svelte';
 	import CareerAxis from '$lib/components/CareerAxis.svelte';
-	import SideProject from '$lib/components/SideProject.svelte';
 	import Contact from '$lib/components/Contact.svelte';
 
 	let content = $derived(contentFor(langState.current));
@@ -39,8 +39,8 @@
 	<meta
 		property="og:image:alt"
 		content={langState.current === 'de'
-			? 'Abstraktes Partikelobjekt in Bordeaux und tiefem Blau'
-			: 'Abstract particle object in bordeaux and deep blue'}
+			? 'Dennis Wiredu, daneben vier farbige Bänder, deren Breite für die Nutzerzahl seiner Plattformen steht'
+			: 'Dennis Wiredu beside four coloured bands whose width stands for the number of users on his platforms'}
 	/>
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content={content.meta.title} />
@@ -50,7 +50,7 @@
 
 <Hero {content} />
 <Platforms {content} />
+<Projects {content} />
 <Approach {content} />
 <CareerAxis {content} />
-<SideProject {content} />
 <Contact {content} />
